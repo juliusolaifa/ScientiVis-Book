@@ -1,0 +1,2747 @@
+# Publication Graphics
+
+Scientific figures must communicate statistical
+information accurately and effectively within
+their intended publication environments.
+
+The preceding chapters developed graphical
+construction, visual identity, statistical
+representations, and scientific integrity
+verification.
+
+This chapter integrates those concepts into
+a practical publication workflow.
+
+## From scientific figures to publication graphics
+
+A scientifically informative figure is not
+necessarily ready for publication.
+
+Publication introduces additional requirements
+concerning physical dimensions, typography,
+graphical composition, rendering formats,
+and readability.
+
+### Learning objectives
+
+By the end of this chapter, readers should
+be able to:
+
+- Select appropriate publication profiles.
+- Construct structured graphical presentations.
+- Assemble multi-panel scientific figures.
+- Evaluate graphical layout requirements.
+- Export figures at appropriate dimensions.
+- Preserve scientific content during preparation.
+- Inspect and document final graphical outputs.
+
+### Publication destinations
+
+Graphical requirements depend on the intended
+communication destination.
+
+| Destination | Principal considerations |
+|-------------|--------------------------|
+| Journal article | Column width, typography, and submission requirements. |
+| Scientific report | Consistency, readability, and document integration. |
+| Presentation | Large text, visible marks, and contrast. |
+| Research poster | Viewing distance and graphical hierarchy. |
+| Electronic supplement | Detailed information and reproducibility. |
+
+No single combination of dimensions and
+typographic settings is appropriate for
+every destination.
+
+### Establishing a scientific reference
+
+We begin with a hypothetical estimation
+result similar to those used in Chapter 5.
+
+```{r}
+library(ggplot2)
+library(scientivis)
+
+publication_estimates <- data.frame(
+  term = c(
+    "Treatment A",
+    "Treatment B",
+    "Treatment C"
+  ),
+  estimate = c(0.8, 1.4, -0.3),
+  lower = c(0.2, 0.6, -0.9),
+  upper = c(1.4, 2.2, 0.3)
+)
+
+publication_result <- estimation_result(
+  data = publication_estimates,
+  key = "term",
+  estimate = "estimate",
+  lower = "lower",
+  upper = "upper",
+  target = "Treatment regression coefficients",
+  uncertainty = "confidence_interval",
+  level = 0.95,
+  unit = "Response units",
+  context = "Hypothetical treatment comparisons",
+  method = "Illustrative regression analysis",
+  interval_method = "Illustrative confidence intervals",
+  scope = "pointwise",
+  provenance = "Hypothetical teaching example"
+)
+
+publication_figure <- scientific_plot(
+  publication_result,
+  geometry = "forest"
+)
+
+stopifnot(
+  audit_result(publication_result)$status == "PASS",
+  audit_plot(publication_figure)$status == "PASS"
+)
+```
+
+The structured result serves as the authoritative
+scientific reference throughout the chapter.
+
+### Constructing a publication presentation
+
+```{r}
+publication_presentation <- present_plot(
+  figure = publication_figure,
+  profile = "journal_double",
+  appearance = "light"
+)
+
+stopifnot(
+  audit_presentation(
+    publication_presentation
+  )$status == "PASS"
+)
+```
+
+```{r}
+#| label: fig-publication-reference
+#| fig-cap: "Double-column presentation of the reference coefficients and their pointwise intervals."
+#| fig-alt: "A forest plot containing three treatment coefficient estimates and their pointwise 95% confidence intervals."
+#| fig-width: 7
+#| fig-height: 4.5
+
+render_plot(publication_presentation)
+```
+
+The presentation retains the original
+scientific specification while introducing
+publication-oriented graphical settings.
+
+A successful presentation audit establishes
+the applicable specification requirements.
+It does not certify the final rendered output.
+
+### The publication workflow
+
+Start from an audited scientific figure. Set the destination dimensions and appearance, export explicitly, then inspect the resulting file and retain the source specification.
+
+## Publication profiles and physical dimensions
+
+Scientific graphics should be designed for
+their intended physical dimensions.
+
+A figure that appears readable on a large
+computer screen may become difficult to
+interpret when reduced to a journal column.
+
+ScientiVis provides publication profiles
+that coordinate graphical dimensions,
+typography, and graphical mark sizes.
+
+### Available publication profiles
+
+The `plot_profiles()` interface identifies
+the available profile presets.
+
+```{r}
+plot_profiles()
+```
+
+The five available profiles correspond to
+common scientific communication destinations.
+
+| Profile | Intended application |
+|---------|----------------------|
+| `journal_single` | Single-column journal figures. |
+| `journal_double` | Wider journal figures. |
+| `presentation` | Slides and oral presentations. |
+| `poster` | Scientific research posters. |
+| `report` | Technical and scientific reports. |
+
+These profiles provide starting points
+rather than universal publication standards.
+
+The requirements of the intended journal
+or communication destination take precedence.
+
+### Examining profile settings
+
+The `plot_profile()` interface constructs
+a publication profile.
+
+```{r}
+single_profile <- plot_profile(
+  "journal_single"
+)
+
+double_profile <- plot_profile(
+  "journal_double"
+)
+
+single_profile
+```
+
+A profile contains settings associated
+with physical dimensions, typography,
+graphical marks, margins, and resolution.
+
+We compare the five available presets.
+
+```{r}
+profile_names <- c(
+  "journal_single",
+  "journal_double",
+  "presentation",
+  "poster",
+  "report"
+)
+
+profile_summary <- do.call(
+  rbind,
+  lapply(profile_names, function(name) {
+
+    p <- plot_profile(name)
+
+    data.frame(
+      profile = name,
+      width = p$width,
+      height = p$height,
+      base_size = p$base_size,
+      caption_size = p$caption_size,
+      dpi = p$dpi
+    )
+  })
+)
+
+knitr::kable(
+  profile_summary,
+  col.names = c(
+    "Profile",
+    "Width (in)",
+    "Height (in)",
+    "Base text (pt)",
+    "Caption (pt)",
+    "DPI"
+  )
+)
+```
+
+The different settings reflect different
+communication environments.
+
+### Physical dimensions
+
+Publication requirements are frequently
+specified in millimetres rather than inches.
+
+The conversion is
+
+$$
+1\text{ inch}=25.4\text{ mm}.
+$$
+
+Suppose a journal requires a figure with
+a width of 85 mm.
+
+```{r}
+journal_width_mm <- 85
+
+journal_width_in <- journal_width_mm / 25.4
+
+journal_width_in
+```
+
+A custom publication profile can be
+constructed using this physical width.
+
+```{r}
+custom_single_profile <- plot_profile(
+  name = "journal_single",
+  width = 85 / 25.4,
+  height = 100 / 25.4,
+  base_size = 9,
+  caption_size = 8,
+  dpi = 300
+)
+
+custom_single_profile
+```
+
+The remaining unspecified settings are
+inherited from the selected profile.
+
+The supplied dimensions are illustrative
+and do not correspond to the requirements
+of a particular journal.
+
+### Physical dimensions and raster resolution
+
+Raster graphics consist of discrete pixels.
+
+For a figure with physical width $w$
+in inches and resolution $d$ in dots
+per inch, the nominal horizontal pixel
+count is
+
+$$
+N_x=wd.
+$$
+
+Similarly, for physical height $h$,
+
+$$
+N_y=hd.
+$$
+
+The final raster dimensions must be
+represented by integer pixel counts.
+
+```{r}
+resolution_values <- c(150, 300, 600)
+
+resolution_table <- data.frame(
+  dpi = resolution_values,
+  width_pixels = round(
+    custom_single_profile$width *
+      resolution_values
+  ),
+  height_pixels = round(
+    custom_single_profile$height *
+      resolution_values
+  )
+)
+
+knitr::kable(resolution_table)
+```
+
+Increasing raster resolution increases
+the number of available pixels.
+
+It does not automatically improve
+scientific interpretation, graphical
+organization, or physical text size.
+
+### Typography and physical scaling
+
+Typographic dimensions are commonly
+expressed in points.
+
+Using graphical big points (bp),
+
+$$
+72\text{ bp}=1\text{ inch}.
+$$
+
+If an entire graphical artifact is
+uniformly reduced by a factor $s$,
+its effective physical text size is
+also reduced by that factor.
+
+For example, reducing a figure from
+7 inches to 3.5 inches gives
+
+$$
+s=\frac{3.5}{7}=0.5.
+$$
+
+An original 12-point label would
+therefore have an effective size of
+approximately 6 points.
+
+It is generally preferable to design
+the figure for its intended final
+dimensions rather than uniformly
+shrink an existing graphical artifact.
+
+### Applying publication profiles
+
+We apply the single-column and
+double-column profiles to the
+authoritative figure from Section 6.1.
+
+```{r}
+single_presentation <- present_plot(
+  figure = publication_figure,
+  profile = single_profile,
+  appearance = "light"
+)
+
+double_presentation <- present_plot(
+  figure = publication_figure,
+  profile = double_profile,
+  appearance = "light"
+)
+```
+
+The following figures are rendered using
+their respective profile dimensions.
+
+```{r}
+#| label: fig-publication-single-profile
+#| fig-cap: "Forest representation prepared using the single-column publication profile."
+#| fig-alt: "Three treatment coefficient estimates and confidence intervals arranged within a narrow publication figure."
+#| fig-width: !expr single_profile$width
+#| fig-height: !expr single_profile$height
+
+refine_plot(single_presentation)
+```
+
+```{r}
+#| label: fig-publication-double-profile
+#| fig-cap: "The same scientific result prepared using the double-column publication profile."
+#| fig-alt: "The same three treatment estimates and confidence intervals arranged within a wider publication figure."
+#| fig-width: !expr double_profile$width
+#| fig-height: !expr double_profile$height
+
+render_plot(double_presentation)
+```
+
+The profiles modify the intended
+presentation settings without replacing
+the scientific result.
+
+The physical rendering dimensions are
+specified explicitly in the figure
+generation options.
+
+The displayed dimensions in an HTML
+document may nevertheless depend on
+the browser and document stylesheet.
+
+### Verifying preservation of scientific content
+
+```{r}
+profile_content_comparison <- compare_results(
+  single_presentation$figure$result,
+  double_presentation$figure$result
+)
+
+profile_verification <- data.frame(
+  verification = c(
+    "Single-column presentation",
+    "Double-column presentation",
+    "Scientific content comparison"
+  ),
+  status = c(
+    audit_presentation(single_presentation)$status,
+    audit_presentation(double_presentation)$status,
+    profile_content_comparison$status
+  )
+)
+
+knitr::kable(profile_verification)
+
+stopifnot(
+  all(profile_verification$status == "PASS")
+)
+```
+
+Successful verification establishes
+agreement within the implemented
+scientific and presentation requirements.
+
+Readability at the intended publication
+size must still be examined separately.
+
+### Choosing publication dimensions
+
+A practical publication workflow begins
+by obtaining the required physical width,
+height, typography, and output format.
+
+Select or customize a publication profile
+accordingly.
+
+Generate the graphical output at the
+intended dimensions and inspect its
+readability before submission.
+
+The next section examines supported
+presentation settings and graphical
+refinement.
+
+
+## Structured presentation and graphical refinement
+
+Publication graphics frequently require adjustments
+to appearance, typography, labels, and graphical
+spacing.
+
+ScientiVis provides structured presentation and
+refinement interfaces for these purposes.
+
+### Presentation and refinement interfaces
+
+The three principal interfaces are:
+
+| Interface | Purpose |
+|-----------|---------|
+| `present_plot()` | Construct a structured presentation. |
+| `render_plot()` | Generate a graphical representation using the selected presentation settings. |
+| `refine_plot()` | Apply supported label wrapping and spacing adjustments. |
+
+A structured presentation retains the original
+scientific figure and its presentation settings.
+
+The rendering and refinement interfaces return
+ordinary ggplot objects.
+
+### Selecting graphical appearance
+
+We reuse the authoritative forest representation
+introduced in Section 6.1.
+
+```{r}
+publication_light <- present_plot(
+  figure = publication_figure,
+  profile = "journal_double",
+  appearance = "light",
+  palette = "extended"
+)
+
+publication_mono <- present_plot(
+  figure = publication_figure,
+  profile = "journal_double",
+  appearance = "monochrome",
+  palette = "monochrome"
+)
+```
+
+The monochrome appearance may be useful for
+publication environments in which colour
+reproduction is restricted.
+
+```{r}
+#| label: fig-publication-appearance
+#| fig-cap: "Light and monochrome presentations of the same scientific result."
+#| fig-subcap:
+#|   - "Light appearance."
+#|   - "Monochrome appearance."
+#| fig-alt:
+#|   - "Forest plot of treatment coefficients using a light appearance."
+#|   - "The same coefficients and intervals represented using a monochrome appearance."
+#| layout-ncol: 1
+#| fig-width: 7
+#| fig-height: 4.5
+
+render_plot(publication_light)
+
+render_plot(publication_mono)
+```
+
+The choice of appearance does not replace
+the scientific quantities being represented.
+
+```{r}
+stopifnot(
+  compare_results(
+    publication_light$figure$result,
+    publication_mono$figure$result
+  )$status == "PASS"
+)
+```
+
+### Presentation parameters
+
+The structured presentation interface supports
+the following principal settings.
+
+| Parameter | Purpose |
+|-----------|---------|
+| `profile` | Physical dimensions and graphical settings. |
+| `appearance` | Light, warm, dark, or monochrome appearance. |
+| `palette` | Compatible categorical palette. |
+| `keys` | Registry of supported group identities. |
+| `caption` | Full or supported compact simulation caption. |
+| `cap_width` | Interval cap width for supported geometries. |
+
+Not all parameters apply to every graphical
+representation.
+
+For example, compact captions apply to
+simulation figures, while interval cap widths
+apply to supported interval geometries.
+
+The constructor rejects incompatible settings
+rather than silently applying them.
+
+### Refining graphical labels
+
+Long scientific labels and captions may
+consume considerable space in narrow figures.
+
+The `refine_plot()` interface applies
+supported label wrapping and spacing
+adjustments.
+
+We reuse the single-column presentation
+constructed in Section 6.2.
+
+```{r}
+publication_unrefined <- render_plot(
+  single_presentation
+)
+
+publication_refined <- refine_plot(
+  single_presentation
+)
+
+class(publication_refined)
+```
+
+The refined object is an ordinary ggplot,
+not a new structured presentation.
+
+```{r}
+#| label: fig-publication-refinement
+#| fig-cap: "Layout stress control at single-column dimensions. The ordinary rendering can clip long text. Wrapping preserves the text and can leave less room for the panel."
+#| fig-subcap:
+#|   - "Before refinement."
+#|   - "After refinement."
+#| fig-alt:
+#|   - "Single-column forest plot with its original label arrangement."
+#|   - "The same forest plot with supported label wrapping and spacing adjustments."
+#| layout-ncol: 2
+#| fig-width: !expr single_profile$width
+#| fig-height: !expr single_profile$height
+
+publication_unrefined
+
+publication_refined
+```
+
+The refinement procedure uses character-based
+wrapping heuristics informed by the selected
+physical dimensions and font sizes.
+
+These heuristics do not guarantee that every
+rendered label fits its allocated space.
+
+### Preserving scientific labels
+
+Supported refinement replaces selected spaces
+with line breaks rather than deleting words
+from scientific labels.
+
+We examine the labels before and after
+refinement.
+
+```{r}
+original_labels <- ggplot2::get_labs(
+  publication_unrefined
+)
+
+refined_labels <- ggplot2::get_labs(
+  publication_refined
+)
+
+refined_labels$title
+refined_labels$caption
+```
+
+For the labels considered here, replacing
+line breaks with spaces allows us to
+verify preservation of their text.
+
+```{r}
+normalize_linebreaks <- function(x) {
+  gsub("\n", " ", x, fixed = TRUE)
+}
+
+label_names <- c(
+  "title",
+  "x",
+  "y",
+  "caption"
+)
+
+label_preservation <- vapply(
+  label_names,
+  function(name) {
+    identical(
+      normalize_linebreaks(
+        original_labels[[name]]
+      ),
+      normalize_linebreaks(
+        refined_labels[[name]]
+      )
+    )
+  },
+  logical(1)
+)
+
+label_preservation
+
+stopifnot(
+  all(label_preservation)
+)
+```
+
+This comparison establishes preservation
+under the supported line-break transformation.
+
+It does not independently validate the
+scientific interpretation of the labels.
+
+### Preserving graphical coordinates
+
+We can also examine the built numerical
+coordinates before and after refinement.
+
+```{r}
+before_build <- ggplot_build(
+  publication_unrefined
+)
+
+after_build <- ggplot_build(
+  publication_refined
+)
+
+stopifnot(
+  length(before_build$data) ==
+    length(after_build$data)
+)
+
+coordinate_agreement <- vapply(
+  seq_along(before_build$data),
+  function(i) {
+
+    a <- before_build$data[[i]]
+    b <- after_build$data[[i]]
+
+    fields <- intersect(
+      c(
+        "x", "y",
+        "xmin", "xmax",
+        "ymin", "ymax",
+        "PANEL"
+      ),
+      names(a)
+    )
+
+    all(fields %in% names(b)) &&
+      identical(
+        a[, fields, drop = FALSE],
+        b[, fields, drop = FALSE]
+      )
+  },
+  logical(1)
+)
+
+coordinate_agreement
+
+stopifnot(
+  all(coordinate_agreement)
+)
+```
+
+The comparison demonstrates preservation
+of the selected built coordinates in
+this example.
+
+It should not be interpreted as a
+universal verification procedure for
+arbitrary ggplot modifications.
+
+### Limitations of graphical refinement
+
+The current refinement procedure does not:
+
+- Automatically reduce font sizes.
+- Delete scientific labels to create space.
+- Remove simulation accounting information.
+- Guarantee absence of clipping or overlap.
+- Verify exported graphical artifacts.
+
+Full simulation accounting captions are
+retained without automatic caption wrapping.
+
+Compact simulation captions still require
+their accompanying accounting tables.
+
+A refined presentation may therefore require
+larger physical dimensions or a different
+presentation arrangement.
+
+### Refinement and publication dimensions
+
+The intended profile dimensions should be
+used when rendering or exporting the
+refined graphical object.
+
+Refinement itself does not create an
+output file or establish its physical
+dimensions.
+
+The following sections examine multi-panel
+composition, layout diagnostics, and
+publication export.
+
+
+## Multi-panel scientific compositions
+
+Scientific publications frequently combine several
+graphical representations into a single figure.
+
+A well-designed composition should preserve the
+scientific meaning of its individual panels while
+providing a coherent overall arrangement.
+
+### Constructing individual panels
+
+We construct two alternative representations
+of the authoritative estimation result.
+
+```{r}
+publication_forest <- scientific_plot(
+  publication_result,
+  geometry = "forest"
+)
+
+publication_interval <- scientific_plot(
+  publication_result,
+  geometry = "point_interval"
+)
+```
+
+The two figures represent the same estimates
+and confidence intervals.
+
+### Creating a composition
+
+The `compose_plots()` interface combines
+two to six named scientific figures or
+structured presentations.
+
+```{r}
+publication_composition <- compose_plots(
+  panels = list(
+    A = publication_forest,
+    B = publication_interval
+  ),
+  ncol = 2,
+  profile = "journal_single",
+  appearance = "light"
+)
+```
+
+The panel identifiers are retained as
+part of the composition specification.
+
+The requested number of columns determines
+the row-major panel arrangement.
+
+```{r}
+knitr::kable(
+  publication_composition$layout
+)
+```
+
+The layout records each panel's position
+and physical dimensions in inches.
+
+### Composition dimensions
+
+Unlike a graphical arrangement that
+automatically shrinks existing plots,
+the registered composition preserves
+the native dimensions of its panel profile.
+
+Let $w$ and $h$ denote the native width
+and height of each panel.
+
+For a composition containing $c$ columns
+and $r$ rows, its total width is
+
+$$
+W=cw.
+$$
+
+Its total height is
+
+$$
+H=r(h+t)+g,
+$$
+
+where $t$ denotes the reserved panel-tag
+height and $g$ denotes additional shared
+legend height, when applicable.
+
+We examine the dimensions of the
+current composition.
+
+```{r}
+composition_dimensions <- data.frame(
+  quantity = c(
+    "Panel width",
+    "Panel height",
+    "Panel-tag height",
+    "Shared legend height",
+    "Total width",
+    "Total height"
+  ),
+  inches = c(
+    publication_composition$profile$width,
+    publication_composition$profile$height,
+    publication_composition$tag_height,
+    publication_composition$legend_height,
+    publication_composition$width,
+    publication_composition$height
+  )
+)
+
+knitr::kable(
+  composition_dimensions,
+  digits = 3
+)
+```
+
+The composition dimensions should be
+considered when selecting a publication
+profile.
+
+A two-column composition using a
+single-column panel profile is generally
+wider than either individual panel.
+
+### Rendering the composition
+
+Before rendering, we verify the registered
+composition specification.
+
+```{r}
+publication_composition_audit <-
+  audit_composition(
+    publication_composition
+  )
+
+stopifnot(
+  publication_composition_audit$status == "PASS"
+)
+```
+
+The `render_composition()` interface
+returns a grid graphical object.
+
+The default composition dimensions above are useful for planning. The illustrated version uses wider and taller native cells so both panels' labels and captions fit.
+
+```{r}
+publication_display_composition <- compose_plots(
+  panels = list(A = publication_forest, B = publication_interval),
+  ncol = 2,
+  profile = plot_profile("journal_single", width = 6, height = 4)
+)
+stopifnot(audit_composition(publication_display_composition)$status == "PASS")
+```
+
+```{r}
+#| label: fig-publication-composition
+#| fig-cap: "Two-panel scientific composition containing forest and point-interval representations."
+#| fig-alt: "Panel A displays horizontal coefficient intervals, while panel B displays vertical intervals for the same three treatment coefficients."
+#| fig-width: !expr publication_display_composition$width
+#| fig-height: !expr publication_display_composition$height
+
+grid::grid.newpage()
+
+grid::grid.draw(
+  render_composition(
+    publication_display_composition
+  )
+)
+```
+
+Explicitly using the composition dimensions
+preserves the intended native output size.
+
+HTML display dimensions may differ according
+to the browser and document stylesheet.
+
+### Selecting a panel arrangement
+
+The same figures can be arranged vertically.
+
+```{r}
+vertical_composition <- compose_plots(
+  panels = list(
+    A = publication_forest,
+    B = publication_interval
+  ),
+  ncol = 1,
+  profile = "journal_single",
+  appearance = "light"
+)
+```
+
+We compare the physical dimensions of
+the horizontal and vertical arrangements.
+
+```{r}
+arrangement_dimensions <- data.frame(
+  arrangement = c(
+    "Horizontal",
+    "Vertical"
+  ),
+  columns = c(
+    publication_composition$ncol,
+    vertical_composition$ncol
+  ),
+  rows = c(
+    publication_composition$nrow,
+    vertical_composition$nrow
+  ),
+  width = c(
+    publication_composition$width,
+    vertical_composition$width
+  ),
+  height = c(
+    publication_composition$height,
+    vertical_composition$height
+  )
+)
+
+knitr::kable(
+  arrangement_dimensions,
+  digits = 3
+)
+```
+
+The appropriate arrangement depends on
+the available publication space and the
+relationship between the represented
+scientific quantities.
+
+### Designing for a required total width
+
+Suppose a journal permits a maximum
+figure width of 180 mm.
+
+For a two-column composition with equal
+native panel widths, the required
+individual panel width is
+
+$$
+w=\frac{180}{2\times25.4}
+$$
+
+in inches.
+
+```{r}
+target_width_mm <- 180
+
+custom_panel_profile <- plot_profile(
+  name = "journal_single",
+  width = target_width_mm / (2 * 25.4),
+  height = 3.2
+)
+
+custom_composition <- compose_plots(
+  panels = list(
+    A = publication_forest,
+    B = publication_interval
+  ),
+  ncol = 2,
+  profile = custom_panel_profile,
+  appearance = "light"
+)
+
+stopifnot(
+  isTRUE(
+    all.equal(
+      custom_composition$width * 25.4,
+      target_width_mm
+    )
+  )
+)
+```
+
+This approach constructs the panels
+for the intended composition dimensions
+rather than shrinking an existing
+multi-panel artifact.
+
+### Combining structured presentations
+
+Previously constructed presentations can
+also be supplied directly.
+
+Their profiles and appearances must
+agree with the composition settings.
+
+```{r}
+forest_panel <- present_plot(
+  publication_forest,
+  profile = single_profile,
+  appearance = "light",
+  cap_width = 0.18
+)
+
+interval_panel <- present_plot(
+  publication_interval,
+  profile = single_profile,
+  appearance = "light",
+  cap_width = 0.30
+)
+
+styled_composition <- compose_plots(
+  panels = list(
+    A = forest_panel,
+    B = interval_panel
+  ),
+  ncol = 2,
+  profile = single_profile,
+  appearance = "light"
+)
+
+stopifnot(
+  audit_composition(
+    styled_composition
+  )$status == "PASS"
+)
+```
+
+Individual graphical settings can differ
+where supported, while the composition
+maintains a common profile and appearance.
+
+Incompatible presentation profiles are
+rejected rather than implicitly restyled.
+
+### Preserving scientific content
+
+Composition does not merge or replace
+the underlying statistical results.
+
+We verify preservation of the original
+scientific content in both panels.
+
+```{r}
+panel_content_status <- vapply(
+  publication_composition$panels,
+  function(panel) {
+
+    compare_results(
+      publication_result,
+      panel$figure$result
+    )$status
+  },
+  character(1)
+)
+
+panel_content_status
+
+stopifnot(
+  all(panel_content_status == "PASS")
+)
+```
+
+A composition may also intentionally
+contain different scientific results.
+
+A successful composition audit does not
+require scientific equivalence between
+all panels.
+
+### Practical composition principles
+
+Allocate room for labels and panel tags at the final size. Set shared scales only for scientifically compatible panels and inspect the assembled output.
+
+## Shared axes, legends, and layout diagnostics
+
+Multi-panel scientific figures often benefit
+from consistent numerical scales and common
+graphical encodings.
+
+However, shared graphical elements must be
+scientifically compatible across panels.
+
+### Constructing compatible numerical panels
+
+Consider two hypothetical experiments,
+each containing observations from two
+treatment groups at five time points.
+
+```{r}
+publication_trajectories <- expand.grid(
+  time = 1:5,
+  treatment = c("Treatment A", "Treatment B"),
+  stringsAsFactors = FALSE
+)
+
+publication_trajectories$experiment_1 <-
+  c(1, 2, 3, 4, 5, 2, 3, 4, 5, 6)
+
+publication_trajectories$experiment_2 <-
+  c(1, 2, 4, 5, 7, 2, 4, 5, 7, 8)
+
+publication_trajectories$id <- paste(
+  publication_trajectories$treatment,
+  publication_trajectories$time,
+  sep = "_"
+)
+```
+
+We construct two scientific figures with
+explicitly declared numerical limits,
+measurement units, and group identities.
+
+```{r}
+make_publication_trajectory <- function(
+    response,
+    title) {
+
+  scientific_figure(
+    data = publication_trajectories,
+    x = "time",
+    y = response,
+    group = "treatment",
+    key = "id",
+    geometry = "line_point",
+    x_label = "Time",
+    y_label = "Response",
+    x_unit = "Days",
+    y_unit = "Response units",
+    group_label = "Treatment",
+    x_limits = c(1, 5),
+    y_limits = c(0, 10),
+    title = title,
+    context = "Hypothetical experiments"
+  )
+}
+
+experiment_1_figure <-
+  make_publication_trajectory(
+    "experiment_1",
+    "Experiment 1"
+  )
+
+experiment_2_figure <-
+  make_publication_trajectory(
+    "experiment_2",
+    "Experiment 2"
+  )
+```
+
+The two experiments have different
+response trajectories but compatible
+measurement scales and group declarations.
+
+### Shared numerical axes
+
+The composition interface allows explicit
+shared-axis compatibility declarations.
+
+```{r}
+shared_scale_composition <- compose_plots(
+  panels = list(
+    A = experiment_1_figure,
+    B = experiment_2_figure
+  ),
+  ncol = 2,
+  profile = "journal_single",
+  appearance = "light",
+  shared_x = "Common time scale",
+  shared_y = "Common response scale"
+)
+
+shared_scale_audit <- audit_composition(
+  shared_scale_composition
+)
+
+shared_scale_audit$status
+```
+
+The registered shared-axis checks examine
+agreement of labels, measurement units,
+explicit limits, trained ranges, and breaks.
+
+These arguments do not automatically
+transform incompatible numerical quantities
+or remove repeated axis labels.
+
+Agreement of numerical scales also does
+not guarantee identical physical panel
+areas or perfectly aligned axes.
+
+### Shared legends
+
+A shared legend can reduce repeated
+graphical information across panels.
+
+ScientiVis currently supports shared
+legends for compatible grouped generic
+line-point representations.
+
+The group identities, group labels,
+palette registry, and registered
+graphical encodings must agree.
+
+We first define a common group registry.
+
+```{r}
+publication_group_keys <- c(
+  "Treatment A",
+  "Treatment B"
+)
+
+trajectory_panel_profile <- plot_profile(
+  name = "journal_single",
+  width = 3.5,
+  height = 3.5
+)
+```
+
+```{r}
+experiment_1_presentation <- present_plot(
+  experiment_1_figure,
+  profile = trajectory_panel_profile,
+  appearance = "light",
+  palette = "extended",
+  keys = publication_group_keys
+)
+
+experiment_2_presentation <- present_plot(
+  experiment_2_figure,
+  profile = trajectory_panel_profile,
+  appearance = "light",
+  palette = "extended",
+  keys = publication_group_keys
+)
+```
+
+The common registry associates each
+treatment identity with consistent
+graphical encodings.
+
+```{r}
+scientivis_encodings(
+  publication_group_keys,
+  palette = "extended"
+)
+```
+
+We now construct a composition with
+a registered shared legend.
+
+```{r}
+shared_legend_composition <- compose_plots(
+  panels = list(
+    A = experiment_1_presentation,
+    B = experiment_2_presentation
+  ),
+  ncol = 2,
+  profile = trajectory_panel_profile,
+  appearance = "light",
+  shared_x = "Common time scale",
+  shared_y = "Common response scale",
+  shared_legend = "Common treatment identities",
+  legend_height = 0.8
+)
+
+shared_legend_audit <- audit_composition(
+  shared_legend_composition
+)
+
+stopifnot(
+  shared_legend_audit$status == "PASS"
+)
+```
+
+The composition preserves the individual
+panel dimensions and reserves additional
+space for the common legend.
+
+```{r}
+#| label: fig-publication-shared-legend
+#| fig-cap: "Two hypothetical experiments presented with compatible numerical scales and a registered shared treatment legend."
+#| fig-alt: "Two line-point panels show different response trajectories over five days. Both use the same numerical scales and share a legend identifying the two treatment groups."
+#| fig-width: !expr shared_legend_composition$width
+#| fig-height: !expr shared_legend_composition$height
+
+grid::grid.newpage()
+
+grid::grid.draw(
+  render_composition(
+    shared_legend_composition
+  )
+)
+```
+
+The registered construction checks that
+local legend suppression preserves the
+supported numerical layer bindings and
+trained coordinate information.
+
+The scientific interpretation of common
+treatment identities remains the
+responsibility of the researcher.
+
+### Rejecting incompatible encodings
+
+A common legend should not associate
+the same scientific group with different
+graphical encodings across panels.
+
+Consider a second presentation with a
+reversed palette registry.
+
+```{r}
+incompatible_legend_panel <- present_plot(
+  experiment_2_figure,
+  profile = trajectory_panel_profile,
+  appearance = "light",
+  palette = "extended",
+  keys = rev(publication_group_keys)
+)
+```
+
+The requested shared-legend composition
+is incompatible with the original registry.
+
+```{r}
+tryCatch(
+  compose_plots(
+    panels = list(
+      A = experiment_1_presentation,
+      B = incompatible_legend_panel
+    ),
+    profile = trajectory_panel_profile,
+    appearance = "light",
+    shared_legend = "Common treatment identities"
+  ),
+  error = function(e) {
+    conditionMessage(e)
+  }
+)
+```
+
+The constructor rejects the incompatible
+shared-legend specification.
+
+It does not silently assign replacement
+graphical encodings.
+
+### Layout diagnostics
+
+Scientific graphics must reserve adequate
+space for data marks, axes, titles,
+captions, and legends.
+
+The `layout_diagnostics()` interface
+provides selected engineering screens
+for registered individual figures and
+structured presentations.
+
+We reuse the single-column estimation
+presentation introduced in Section 6.2.
+
+```{r}
+unrefined_layout <- layout_diagnostics(
+  single_presentation,
+  refined = FALSE
+)
+
+refined_layout <- layout_diagnostics(
+  single_presentation,
+  refined = TRUE
+)
+```
+
+The diagnostic returns graphical binding
+checks and layout-screening results.
+
+```{r}
+knitr::kable(
+  refined_layout$checks,
+  digits = 3
+)
+```
+
+The layout checks use a temporary PDF
+graphics device at the native profile
+dimensions.
+
+They do not inspect exported graphical
+artifact bytes.
+
+### Interpreting layout-screening statuses
+
+The layout-screening procedure uses three
+possible statuses.
+
+| Status | Interpretation |
+|--------|----------------|
+| SCREEN_PASS | The measured engineering requirement is satisfied. |
+| FLAG | A measured layout requirement is not satisfied. |
+| UNVERIFIED | The applicable measurement cannot be established. |
+
+These statuses differ from the scientific
+content and representation audit statuses.
+
+A layout screen and a scientific binding
+audit examine different properties.
+
+```{r}
+layout_comparison <- data.frame(
+  arrangement = c(
+    "Unrefined",
+    "Refined"
+  ),
+  binding_status = c(
+    unrefined_layout$binding_status,
+    refined_layout$binding_status
+  ),
+  layout_status = c(
+    unrefined_layout$status,
+    refined_layout$status
+  ),
+  artifact_status = c(
+    unrefined_layout$artifact_status,
+    refined_layout$artifact_status
+  )
+)
+
+knitr::kable(layout_comparison)
+```
+
+Refinement does not necessarily improve
+every layout measurement.
+
+Wrapping a long label may reduce its
+horizontal extent while increasing its
+vertical space requirement.
+
+### Measuring available panel space
+
+Let $W$ and $H$ denote the native
+physical page dimensions.
+
+Let $w_p$ and $h_p$ denote the
+measured plotting-panel dimensions.
+
+The corresponding panel fractions are
+
+$$
+f_w=\frac{w_p}{W},
+\qquad
+f_h=\frac{h_p}{H}.
+$$
+
+The default engineering thresholds are
+
+$$
+f_w\geq 0.45,
+\qquad
+f_h\geq 0.35.
+$$
+
+We examine the measured panel fractions.
+
+```{r}
+panel_space_checks <- rbind(
+  transform(
+    subset(
+      unrefined_layout$checks,
+      id %in% c("panel.width", "panel.height")
+    ),
+    arrangement = "Unrefined"
+  ),
+  transform(
+    subset(
+      refined_layout$checks,
+      id %in% c("panel.width", "panel.height")
+    ),
+    arrangement = "Refined"
+  )
+)
+
+knitr::kable(
+  panel_space_checks[
+    ,
+    c(
+      "arrangement",
+      "id",
+      "measured",
+      "required",
+      "status"
+    )
+  ],
+  digits = 3
+)
+```
+
+These thresholds are engineering criteria
+rather than universal scientific or
+accessibility standards.
+
+They may be specified according to the
+intended graphical requirements.
+
+### Investigating constrained layouts
+
+When the available graphical space is
+insufficient, increasing physical
+dimensions may be preferable to
+reducing font sizes.
+
+```{r}
+expanded_profile <- plot_profile(
+  name = "journal_single",
+  width = single_profile$width,
+  height = 4
+)
+
+expanded_presentation <- present_plot(
+  publication_figure,
+  profile = expanded_profile,
+  appearance = "light"
+)
+
+expanded_layout <- layout_diagnostics(
+  expanded_presentation,
+  refined = TRUE
+)
+```
+
+```{r}
+knitr::kable(
+  subset(
+    expanded_layout$checks,
+    id %in% c("panel.width", "panel.height")
+  ),
+  digits = 3
+)
+```
+
+The measured outcomes guide subsequent
+layout decisions.
+
+They should not be replaced by an
+assumption that increasing the physical
+dimensions necessarily resolves every
+layout concern.
+
+### Limitations of layout diagnostics
+
+The current layout screens examine
+selected panel fractions and label
+extents.
+
+They do not comprehensively verify
+tick-label overlap, legend overlap,
+clipping, occlusion, or accessibility.
+
+The measured dimensions may depend on
+the graphics device and available fonts.
+
+Moreover, layout diagnostics are not
+a complete multi-panel artifact
+inspection procedure.
+
+The researcher must inspect the final
+composition at the intended output size.
+
+The next section examines publication
+export formats and reproducible
+graphics-device settings.
+
+
+## Exporting publication-quality graphics
+
+The final graphical artifact should satisfy
+the physical dimensions, graphical format,
+and resolution requirements of its intended
+publication destination.
+
+### Choosing a graphical format
+
+The appropriate output format depends on
+the scientific content and publication
+requirements.
+
+| Format | Representation | Typical application |
+|--------|----------------|---------------------|
+| PDF | Vector-capable | Journal articles and scientific documents. |
+| SVG | Vector-capable | Web documents and editable graphical workflows. |
+| PNG | Raster | Presentations and electronic documents. |
+| TIFF | Raster | Publications requiring raster image submissions. |
+
+Vector formats preserve scalable graphical
+paths and may preserve text as text.
+
+Raster formats represent graphical output
+using discrete pixels.
+
+Vector files can also contain embedded
+raster elements.
+
+The publication's submission requirements
+should determine the final format.
+
+### Preparing an output directory
+
+For reproducibility, graphical artifacts
+should be saved in an explicitly identified
+output directory.
+
+The following examples use a temporary
+directory to avoid creating permanent files
+during manuscript execution.
+
+```{r}
+publication_output <- tempfile(
+  pattern = "scientivis-publication-"
+)
+
+dir.create(publication_output)
+```
+
+In an applied scientific project, replace
+this temporary location with an appropriate
+persistent output directory.
+
+### Exporting a structured presentation
+
+We reuse the double-column presentation
+constructed in Section 6.2.
+
+```{r}
+export_profile <- double_presentation$profile
+
+export_figure <- render_plot(
+  double_presentation
+)
+
+stopifnot(
+  audit_presentation(
+    double_presentation
+  )$status == "PASS"
+)
+```
+
+The `ggsave()` function allows the output
+dimensions and graphical format to be
+specified explicitly.
+
+```{r}
+publication_pdf <- file.path(
+  publication_output,
+  "treatment-estimates.pdf"
+)
+
+ggsave(
+  filename = publication_pdf,
+  plot = export_figure,
+  device = "pdf",
+  width = export_profile$width,
+  height = export_profile$height,
+  units = "in"
+)
+```
+
+The graphical object is supplied explicitly
+rather than relying on the most recently
+displayed plot.
+
+This makes the intended output less
+dependent on interactive session behaviour.
+
+### Exporting raster graphics
+
+A raster export additionally requires
+a resolution specification.
+
+```{r}
+publication_png <- file.path(
+  publication_output,
+  "treatment-estimates.png"
+)
+
+ggsave(
+  filename = publication_png,
+  plot = export_figure,
+  device = "png",
+  width = export_profile$width,
+  height = export_profile$height,
+  units = "in",
+  dpi = export_profile$dpi
+)
+```
+
+The nominal raster dimensions are determined
+by the physical dimensions and resolution.
+
+```{r}
+data.frame(
+  width_inches = export_profile$width,
+  height_inches = export_profile$height,
+  dpi = export_profile$dpi,
+  width_pixels = round(
+    export_profile$width *
+      export_profile$dpi
+  ),
+  height_pixels = round(
+    export_profile$height *
+      export_profile$dpi
+  )
+)
+```
+
+These are the intended raster dimensions.
+The actual file dimensions should be
+verified when required.
+
+### Exporting SVG graphics
+
+SVG is particularly useful for scalable
+graphics in electronic documents.
+
+The example uses `svglite` when installed or the base R SVG device when Cairo is available.
+
+```{r}
+publication_svg <- file.path(
+  publication_output,
+  "treatment-estimates.svg"
+)
+
+if (requireNamespace("svglite", quietly = TRUE)) {
+
+  ggsave(
+    filename = publication_svg,
+    plot = export_figure,
+    device = svglite::svglite,
+    width = export_profile$width,
+    height = export_profile$height,
+    units = "in"
+  )
+
+} else if (capabilities("cairo") &&
+           isTRUE(tryCatch(nzchar(grDevices::grSoftVersion()[["cairo"]]),
+                           warning = function(w) FALSE,
+                           error = function(e) FALSE))) {
+
+  ggsave(
+    filename = publication_svg,
+    plot = export_figure,
+    device = grDevices::svg,
+    width = export_profile$width,
+    height = export_profile$height,
+    units = "in"
+  )
+
+} else {
+
+  message("SVG export skipped: no supported SVG device is available.")
+
+}
+```
+
+SVG rendering can depend on font availability
+and the application used to display the file.
+
+### Exporting a refined graphical representation
+
+A refined graphical object can be exported
+directly using its intended profile dimensions.
+
+```{r}
+refined_export <- refine_plot(
+  expanded_presentation
+)
+
+refined_export_profile <-
+  expanded_presentation$profile
+
+refined_pdf <- file.path(
+  publication_output,
+  "treatment-estimates-refined.pdf"
+)
+
+ggsave(
+  filename = refined_pdf,
+  plot = refined_export,
+  device = "pdf",
+  width = refined_export_profile$width,
+  height = refined_export_profile$height,
+  units = "in"
+)
+```
+
+The refined object already contains its
+supported styling and label adjustments.
+
+It is not necessary to apply another
+complete publication theme before export.
+
+### Exporting multi-panel compositions
+
+Registered compositions return grid
+graphical objects rather than ordinary
+ggplot specifications.
+
+We reuse the shared-legend composition
+constructed in Section 6.5.
+
+```{r}
+stopifnot(
+  audit_composition(
+    shared_legend_composition
+  )$status == "PASS"
+)
+
+composition_pdf <- file.path(
+  publication_output,
+  "experiment-composition.pdf"
+)
+```
+
+A standard PDF graphics device can
+be used to export the composition.
+
+```{r}
+grDevices::pdf(
+  file = composition_pdf,
+  width = shared_legend_composition$width,
+  height = shared_legend_composition$height
+)
+
+tryCatch(
+  {
+    grid::grid.newpage()
+
+    grid::grid.draw(
+      render_composition(
+        shared_legend_composition
+      )
+    )
+  },
+  finally = grDevices::dev.off()
+)
+```
+
+The composition dimensions include the
+native panel dimensions, panel-tag space,
+and reserved shared-legend space.
+
+Using these dimensions preserves the registered native layout. The public grid workflow does not run an additional device-specific legend-fit preflight. Inspect the exported legend to confirm it fits its reserved space.
+
+### Exporting with ScientiVis
+
+The public export helpers complement the standard workflows above. `export_plot()` accepts PDF and PNG paths and uses the presentation's profile for dimensions and raster resolution. `export_composition()` uses the registered layout dimensions, checks that the shared legend fits its reserve and writes a PDF. Both protect existing files unless `overwrite = TRUE` is requested.
+
+```{r}
+#| label: native-publication-exports
+
+native_pdf <- export_plot(
+  double_presentation,
+  file.path(publication_output, "native-estimates.pdf")
+)
+native_png <- export_plot(
+  double_presentation,
+  file.path(publication_output, "native-estimates.png")
+)
+native_composition <- export_composition(
+  shared_legend_composition,
+  file.path(publication_output, "native-composition.pdf")
+)
+vapply(
+  list(native_pdf, native_png, native_composition),
+  function(x) x$artifact_status,
+  character(1)
+)
+```
+
+In ScientiVis 0.1.0, composition export owns its temporary PDF device and preserves any active caller device. `UNVERIFIED` means the saved artifact still needs inspection. A compact simulation presentation requires its accounting table, so the single-plot helper refuses to export it as a standalone file.
+
+### Checking generated files
+
+We examine the files produced by the
+preceding export procedures.
+
+```{r}
+generated_files <- list.files(
+  publication_output,
+  full.names = TRUE
+)
+
+export_summary <- data.frame(
+  file = basename(generated_files),
+  bytes = unname(
+    file.info(generated_files)$size
+  )
+)
+
+knitr::kable(export_summary)
+
+stopifnot(
+  file.exists(publication_pdf),
+  file.exists(publication_png),
+  file.exists(refined_pdf),
+  file.exists(composition_pdf),
+  all(export_summary$bytes > 0)
+)
+```
+
+File existence and nonzero file size
+are basic output checks.
+
+They do not establish scientific fidelity,
+correct physical dimensions, font embedding,
+or absence of clipping.
+
+### Preserving export settings
+
+The graphical specifications and export
+parameters should be retained alongside
+the final publication artifacts.
+
+```{r}
+publication_export_record <- list(
+  scientific_result = publication_result,
+  presentation = double_presentation,
+  profile = export_profile,
+  composition = shared_legend_composition,
+  files = export_summary,
+  scientivis_version = as.character(
+    packageVersion("scientivis")
+  ),
+  ggplot2_version = as.character(
+    packageVersion("ggplot2")
+  ),
+  R_version = R.version.string
+)
+
+saveRDS(
+  publication_export_record,
+  file.path(
+    publication_output,
+    "publication-export-record.rds"
+  )
+)
+```
+
+This record supports subsequent examination
+and reconstruction of the graphical workflow.
+
+It does not guarantee identical rendering
+across software environments or graphics
+devices.
+
+### Inspecting final publication artifacts
+
+Inspect the exported files at their intended size using the checklist in Section 6.7.
+
+## Final verification and reproducibility
+
+Preparing a scientific figure for publication
+involves more than producing an attractive
+graphical artifact.
+
+The final workflow should preserve scientific
+content, establish the applicable graphical
+requirements, and retain sufficient information
+for subsequent reproduction.
+
+### Levels of publication verification
+
+The publication workflow distinguishes four
+complementary verification objectives.
+
+| Verification level | Objective |
+|--------------------|-----------|
+| Scientific content | Preservation of authoritative scientific quantities and declarations. |
+| Graphical specification | Satisfaction of registered graphical requirements. |
+| Physical layout | Adequate space for selected graphical elements. |
+| Rendered artifact | Examination of the actual publication output. |
+
+Successful verification at one level does
+not automatically establish success at
+another.
+
+### Verifying the publication specification
+
+We reuse the authoritative scientific result
+and double-column presentation constructed
+earlier in this chapter.
+
+```{r}
+final_content_comparison <- compare_results(
+  publication_result,
+  double_presentation$figure$result
+)
+
+final_representation_audit <- audit_plot(
+  double_presentation$figure
+)
+
+final_presentation_audit <- audit_presentation(
+  double_presentation
+)
+
+final_layout_diagnostics <- layout_diagnostics(
+  double_presentation,
+  refined = FALSE
+)
+```
+
+These procedures examine different aspects
+of the publication specification.
+
+```{r}
+final_verification_table <- data.frame(
+  requirement = c(
+    "Scientific content agreement",
+    "Graphical specification",
+    "Presentation specification",
+    "Layout binding verification",
+    "Physical layout screen",
+    "Artifact verification"
+  ),
+  status = c(
+    final_content_comparison$status,
+    final_representation_audit$status,
+    final_presentation_audit$status,
+    final_layout_diagnostics$binding_status,
+    final_layout_diagnostics$status,
+    final_layout_diagnostics$artifact_status
+  )
+)
+
+knitr::kable(final_verification_table)
+```
+
+```{r}
+stopifnot(
+  final_content_comparison$status == "PASS",
+  final_representation_audit$status == "PASS",
+  final_presentation_audit$status == "PASS"
+)
+```
+
+The scientific and presentation requirements
+are evaluated separately from the physical
+layout screen.
+
+A layout flag should be investigated rather
+than concealed by modifying the verification
+criteria without justification.
+
+### Final artifact inspection
+
+The exported files from Section 6.6 require
+inspection in their actual output formats.
+
+Figure dimensions in HTML depend on the viewport. Check the native exported file separately at its intended physical size.
+
+- Confirm the intended physical dimensions.
+- Confirm the required file format and raster
+  resolution, where applicable.
+- Verify scientific labels and measurement units.
+- Examine the visibility of estimates, intervals,
+  reference lines, and other graphical marks.
+- Inspect text, legends, and panel identifiers
+  at the intended publication size.
+- Check for unintended clipping and overlap.
+- Confirm that all required accompanying
+  scientific tables are included.
+- Confirm compliance with the destination's
+  submission requirements.
+
+These checks should be performed on the
+actual exported artifacts, not solely on
+their originating graphical specifications.
+
+### Preserving computational provenance
+
+A reproducible publication workflow should
+retain the scientific result, graphical
+specification, presentation settings,
+verification evidence, and software environment.
+
+We extend the export record constructed
+in Section 6.6.
+
+```{r}
+final_publication_record <- list(
+  scientific_result = publication_result,
+  scientific_figure = publication_figure,
+  presentation = double_presentation,
+  verification = list(
+    content = final_content_comparison,
+    representation = final_representation_audit,
+    presentation = final_presentation_audit,
+    layout = final_layout_diagnostics
+  ),
+  export = publication_export_record,
+  session = sessionInfo()
+)
+```
+
+The record can be preserved using R's
+serialization facilities.
+
+```{r}
+publication_record_file <- file.path(
+  publication_output,
+  "final-publication-record.rds"
+)
+
+saveRDS(
+  final_publication_record,
+  publication_record_file
+)
+
+recovered_publication_record <- readRDS(
+  publication_record_file
+)
+
+stopifnot(
+  identical(
+    final_publication_record,
+    recovered_publication_record
+  )
+)
+```
+
+Successful serialization and recovery establish
+preservation of the supplied objects within
+this example.
+
+They do not independently authenticate the
+scientific origin of those objects.
+
+### Recording artifact fingerprints
+
+File fingerprints can help detect subsequent
+changes to exported graphical artifacts.
+
+For illustration, we compute MD5 fingerprints
+using the standard R tools package.
+
+```{r}
+artifact_files <- generated_files
+
+artifact_manifest <- data.frame(
+  file = basename(artifact_files),
+  bytes = unname(file.info(artifact_files)$size),
+  md5 = unname(tools::md5sum(artifact_files))
+)
+
+knitr::kable(artifact_manifest)
+```
+
+```{r}
+write.csv(
+  artifact_manifest,
+  file.path(
+    publication_output,
+    "artifact-manifest.csv"
+  ),
+  row.names = FALSE
+)
+```
+
+These fingerprints identify the exported
+files for subsequent change detection.
+
+They do not establish scientific correctness
+or provide cryptographically secure
+authentication. Stronger hash functions,
+such as SHA-256, are preferable when
+security or archival integrity is important.
+
+### Reconstructing a publication figure
+
+A preserved structured presentation can
+be used to reconstruct its registered
+graphical specification.
+
+```{r}
+reconstructed_plot <- render_plot(
+  recovered_publication_record$presentation
+)
+
+reconstructed_audit <- audit_presentation(
+  recovered_publication_record$presentation
+)
+
+stopifnot(
+  reconstructed_audit$status == "PASS"
+)
+```
+
+The reconstruction preserves the stored
+scientific and presentation specifications.
+
+Rendering may nevertheless differ across
+software versions, graphics devices,
+operating systems, and font environments.
+
+Reproducibility of scientific content should
+therefore be distinguished from byte-for-byte
+reproduction of graphical artifacts.
+
+### Organizing a reproducible publication project
+
+A practical research project may use the
+following directory structure.
+
+```text
+publication-project/
+  analysis/
+    statistical-analysis.R
+    scientific-results.rds
+  figures/
+    construct-figures.R
+    treatment-estimates.pdf
+    treatment-estimates.png
+  verification/
+    publication-record.rds
+    artifact-manifest.csv
+    inspection-notes.md
+  README.md
+```
+
+The analytical source explains how the
+scientific quantities were obtained.
+
+The graphical source explains how those
+quantities were represented.
+
+The verification records document the
+implemented checks and their limitations.
+
+The exported files contain the final
+communication artifacts.
+
+### Reporting publication verification
+
+A concise verification statement may
+take the following form:
+
+> Scientific content agreement and registered
+> presentation requirements were verified using
+> ScientiVis. Physical layout diagnostics were
+> examined, and the exported graphical artifacts
+> were inspected separately. Scientific results,
+> graphical specifications, export settings,
+> and verification evidence were retained for
+> reproducibility.
+
+Such a statement should be used only when
+the corresponding procedures have actually
+been completed.
+
+The final section summarizes the publication
+workflow and provides practical exercises
+integrating the principal concepts developed
+throughout this book.
+
+
+## Summary and practical exercises
+
+This chapter developed a practical workflow
+for preparing scientific graphics for
+publication.
+
+The workflow integrates physical dimensions,
+typography, structured presentation, graphical
+refinement, multi-panel composition, export,
+and scientific verification.
+
+### Summary of publication interfaces
+
+| Interface | Principal purpose |
+|-----------|-------------------|
+| `plot_profiles()` | Identify available publication profiles. |
+| `plot_profile()` | Construct or customize publication settings. |
+| `present_plot()` | Construct a structured presentation. |
+| `render_plot()` | Generate a graphical representation. |
+| `refine_plot()` | Apply supported label wrapping and spacing adjustments. |
+| `compose_plots()` | Construct registered multi-panel compositions. |
+| `render_composition()` | Generate a registered composition. |
+| `layout_diagnostics()` | Examine selected physical layout requirements. |
+| `ggsave()` | Export graphical objects using specified dimensions and devices. |
+
+These interfaces complement the scientific
+integrity procedures introduced in Chapter 5.
+
+### Key principles
+
+1. Design scientific figures for their intended
+   physical dimensions.
+
+2. Select typography, graphical marks, and
+   appearance according to the communication
+   destination.
+
+3. Preserve authoritative scientific quantities
+   during graphical modification.
+
+4. Use compatible numerical scales and
+   graphical encodings across panels.
+
+5. Investigate layout flags without silently
+   removing scientific information.
+
+6. Select export formats according to
+   publication requirements.
+
+7. Inspect the actual rendered artifacts.
+
+8. Preserve scientific results, graphical
+   specifications, and verification evidence.
+
+### Exercise 1: Publication profiles
+
+Examine all five ScientiVis publication
+profiles.
+
+Compare their physical dimensions, base text
+sizes, caption sizes, and raster resolutions.
+
+Explain why a profile designed for an oral
+presentation may be unsuitable for a
+single-column journal figure.
+
+Construct a customized profile for a journal
+requiring an 85 mm figure width.
+
+### Exercise 2: Physical dimensions and resolution
+
+A publication requires a raster figure
+measuring 180 mm by 120 mm at 600 DPI.
+
+Calculate:
+
+1. The physical dimensions in inches.
+2. The nominal horizontal pixel count.
+3. The nominal vertical pixel count.
+4. The approximate total number of pixels.
+
+Repeat the calculations at 300 DPI.
+
+Explain why increasing raster resolution
+does not necessarily improve graphical
+readability.
+
+### Exercise 3: Structured presentation
+
+Reuse the estimation result from Section 6.1.
+
+Construct light, dark, and monochrome
+presentations using appropriate palettes.
+
+Perform individual presentation audits and
+compare their scientific content with the
+authoritative result.
+
+Explain which properties change and which
+remain unchanged.
+
+### Exercise 4: Graphical refinement
+
+Construct a narrow publication profile
+for the estimation figure.
+
+Generate ordinary and refined graphical
+representations.
+
+1. Examine the original and refined labels.
+2. Verify preservation of label text.
+3. Compare their built numerical coordinates.
+4. Perform layout diagnostics before and
+   after refinement.
+
+Explain why graphical refinement does not
+guarantee improvement in every measured
+layout requirement.
+
+### Exercise 5: Multi-panel composition
+
+Construct a four-panel composition using
+appropriate scientific figures.
+
+Arrange the panels in two columns and
+two rows.
+
+If the required total width is 180 mm,
+calculate the necessary native panel width.
+
+Determine the resulting composition height,
+including panel-tag space.
+
+Audit the composition and inspect its
+rendered arrangement.
+
+### Exercise 6: Shared graphical elements
+
+Construct two grouped numerical trajectory
+figures with common measurement units,
+axis limits, and treatment identities.
+
+Create a composition with compatible
+shared axes and a shared legend.
+
+Then construct independent negative
+controls by changing:
+
+1. A measurement-unit declaration.
+2. An explicit numerical axis limit.
+3. The palette-key registry.
+
+Determine which requested compositions
+are rejected.
+
+Explain why shared graphical elements
+require more than visually similar panels.
+
+### Exercise 7: Publication export
+
+Export a scientific presentation as:
+
+- A vector-capable PDF.
+- A 300 DPI PNG.
+- A 600 DPI PNG.
+- An SVG, if the required graphics device
+  is available.
+
+Use identical physical dimensions for
+all four exports.
+
+Verify the generated file dimensions
+and compare their file sizes.
+
+Inspect the graphical artifacts at
+their intended publication size.
+
+Explain the differences between physical
+dimensions, raster resolution, and
+graphical readability.
+
+### Exercise 8: Reproducibility and verification
+
+Construct a publication record containing:
+
+- The authoritative scientific result.
+- Its graphical specification.
+- Presentation settings.
+- Scientific audit evidence.
+- Physical layout diagnostics.
+- Export parameters.
+- Software environment information.
+- Artifact fingerprints.
+
+Serialize the record and recover it in R.
+
+Reconstruct the scientific presentation
+from the recovered specification.
+
+Explain why preservation of scientific
+content does not necessarily imply
+byte-for-byte reproduction of graphical
+artifacts.
+
+### Integrated practical assignment
+
+#### Scientific objective
+
+Prepare a reproducible collection of
+publication-quality scientific graphics
+using the `ToothGrowth` dataset.
+
+The assignment should integrate the
+statistical, graphical, and verification
+principles developed throughout this book.
+
+#### Part A: Statistical analysis
+
+Summarize tooth length for each combination
+of supplement type and dose.
+
+Calculate sample sizes, sample means,
+sample standard deviations, and nominal
+95% Student t confidence intervals.
+
+Document the statistical interpretation
+and relevant assumptions.
+
+Construct a structured estimation result
+and independently verify its numerical
+quantities.
+
+#### Part B: Scientific visualization
+
+Construct at least three scientifically
+meaningful graphical representations:
+
+1. A representation of observed tooth
+   lengths across supplement-dose groups.
+
+2. A representation of group means and
+   uncertainty intervals.
+
+3. An alternative orientation of the
+   estimation result.
+
+Use appropriate graphical identities,
+measurement units, labels, and visual
+encodings.
+
+Distinguish empirical distributions
+from estimated quantities.
+
+#### Part C: Scientific integrity
+
+Perform the applicable scientific content
+and representation audits.
+
+Compare alternative representations of
+the same estimation result.
+
+Introduce two independent negative
+controls:
+
+- A changed numerical quantity.
+- A changed scientific declaration.
+
+Verify that the relevant comparison
+procedures detect the differences.
+
+Retain the original scientific result
+as the authoritative reference.
+
+#### Part D: Publication preparation
+
+Prepare a publication-oriented presentation
+of the estimation result.
+
+Select appropriate physical dimensions,
+typography, appearance, and graphical
+mark sizes.
+
+Apply supported graphical refinement
+where necessary.
+
+Perform presentation auditing and
+physical layout diagnostics.
+
+Construct a multi-panel composition
+that communicates the principal findings.
+
+#### Part E: Export and inspection
+
+Export the final scientific graphics
+in PDF and PNG formats.
+
+Use explicitly specified physical
+dimensions and raster resolution.
+
+Inspect the actual exported artifacts
+for scientific fidelity, readability,
+clipping, and appropriate graphical
+organization.
+
+Record any unresolved limitations.
+
+#### Part F: Reproducible submission
+
+Submit a reproducible project containing:
+
+```text
+toothgrowth-publication/
+  analysis/
+    analysis.R
+    scientific-results.rds
+  figures/
+    construct-figures.R
+    scientific-figure.pdf
+    scientific-figure.png
+    scientific-composition.pdf
+  verification/
+    publication-record.rds
+    audit-summary.csv
+    artifact-manifest.csv
+    inspection-notes.md
+  README.md
+```
+
+The README should explain how to reproduce
+the statistical analysis, graphical
+construction, verification procedures,
+and exported artifacts.
+
+Include a concise interpretation of the
+scientific findings and distinguish
+verified properties from unresolved
+requirements.
+
+#### Assessment criteria
+
+| Criterion | Weight |
+|-----------|-------:|
+| Statistical analysis and interpretation | 20% |
+| Scientific graphical representations | 15% |
+| Visual design and publication preparation | 15% |
+| Scientific integrity verification | 20% |
+| Composition and export quality | 15% |
+| Reproducibility and documentation | 15% |
+| Total | 100% |
+
+## Concluding remarks {.unnumbered}
+
+Scientific visualization is an integral
+component of scientific investigation.
+
+A figure should not merely provide an
+attractive presentation of numerical
+results. It should communicate clearly
+what was measured, estimated, compared,
+or inferred.
+
+Throughout this book, we have developed
+four complementary principles:
+
+- Statistical meaning.
+- Effective graphical design.
+- Scientific integrity.
+- Computational reproducibility.
+
+ScientiVis provides tools that support
+these principles within the R graphical
+environment.
+
+Its structured results, graphical
+specifications, presentation interfaces,
+and auditing procedures encourage
+scientific information to remain explicit
+throughout the visualization workflow.
+
+These tools do not replace statistical
+expertise, scientific judgment, or
+inspection of the final communication.
+
+The ultimate responsibility remains
+with the researcher.
+
+A successful scientific figure is one
+that communicates the intended scientific
+information accurately, clearly, and
+with sufficient transparency to support
+subsequent examination and reproduction.
+

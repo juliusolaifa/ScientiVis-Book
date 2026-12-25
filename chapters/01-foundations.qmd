@@ -1,0 +1,2826 @@
+# Foundations of Scientific Visualization
+
+## What is scientific visualization?
+
+Scientific visualization is the graphical representation
+of data, mathematical quantities, statistical results,
+or scientific processes for the purpose of exploration,
+interpretation, and communication.
+
+Although numerical summaries provide precise descriptions
+of selected characteristics of data, they do not necessarily
+reveal the structure underlying those characteristics.
+Two datasets may have similar means, variances, and
+correlations while exhibiting substantially different
+patterns.
+
+A classical illustration of this phenomenon is Anscombe's
+quartet [@anscombe1973], which consists of four datasets
+possessing nearly identical conventional numerical summaries
+but remarkably different graphical structures.
+
+### Anscombe's quartet
+
+```{r}
+#| label: fig-anscombe
+#| fig-alt: "The four fitted lines nearly agree. Dataset II curves, III contains an unusually high response, and IV has only one point at a different predictor value."
+#| fig-cap: "Anscombe's quartet. Nearly identical numerical summaries conceal substantially different graphical structures."
+#| fig-width: 8
+#| fig-height: 6
+#| echo: false
+
+library(ggplot2)
+library(scientivis)
+stopifnot(packageVersion("scientivis") == "0.1.0")
+
+stopifnot(packageVersion("scientivis") == "0.1.0")
+
+quartet <- do.call(
+  rbind,
+  lapply(seq_len(4), function(i) {
+    data.frame(
+      dataset = factor(
+        paste("Dataset", as.roman(i)),
+        levels = paste("Dataset", as.roman(1:4))
+      ),
+      x = anscombe[[paste0("x", i)]],
+      y = anscombe[[paste0("y", i)]]
+    )
+  })
+)
+
+ggplot(quartet, aes(x, y)) +
+  geom_point(
+    colour = "#C65A16",
+    size = 2.8
+  ) +
+  geom_smooth(
+    method = "lm",
+    formula = y ~ x,
+    se = FALSE,
+    colour = "grey40",
+    linewidth = 0.7
+  ) +
+  facet_wrap(~ dataset, ncol = 2) +
+  labs(x = "x", y = "y") +
+  theme_scientivis("compact")
+```
+
+As illustrated in @fig-anscombe, the four datasets
+exhibit markedly different patterns.
+
+Their conventional numerical summaries, however,
+are nearly identical.
+
+```{r}
+#| label: tbl-anscombe
+#| tbl-cap: "Numerical summaries of Anscombe's quartet."
+#| echo: false
+
+summaries <- do.call(
+  rbind,
+  lapply(split(quartet, quartet$dataset), function(d) {
+    fit <- lm(y ~ x, data = d)
+
+    c(
+      "Sample size" = nrow(d),
+      "Mean of x" = mean(d$x),
+      "Mean of y" = mean(d$y),
+      "Variance of x" = var(d$x),
+      "Variance of y" = var(d$y),
+      "Correlation" = cor(d$x, d$y),
+      "Intercept" = unname(coef(fit)[1]),
+      "Slope" = unname(coef(fit)[2])
+    )
+  })
+)
+
+knitr::kable(
+  t(summaries),
+  digits = 3,
+  align = "r"
+)
+```
+
+Furthermore, fitting a simple linear regression model
+to each dataset produces approximately the same
+estimated regression equation:
+
+$$
+\widehat{y} = 3 + 0.5x.
+$$
+
+Despite these similarities, the graphical representations
+reveal fundamentally different characteristics:
+
+- Dataset I exhibits an approximately linear relationship.
+- Dataset II exhibits a pronounced nonlinear relationship.
+- Dataset III contains an observation that substantially
+  deviates from the predominant linear pattern.
+- Dataset IV contains a high-leverage observation that
+  largely determines the fitted regression relationship.
+
+This example demonstrates that numerical summaries,
+although informative, may conceal important features
+of data. Visualization provides complementary information
+by revealing how individual observations are distributed
+and how their relationships contribute to the reported
+summaries.
+
+Scientific visualization should therefore not be regarded
+merely as a means of decorating an analysis after its
+completion. Rather, it is an integral component of
+scientific investigation.
+### Scientific content and visual presentation
+
+The indexed collection $\mathcal D=((x_i,y_i))_{i=1}^n$ retains repeated coordinate pairs as separate observations. A scatterplot displays observations, whereas a fitted curve displays an estimated relationship. These figures can come from the same data while answering different scientific questions.
+
+Scientific content comprises the quantities and interpretations a figure communicates. Visual presentation comprises the choices used to display them. In an interval figure, the content includes parameter identities, estimates, limits, units and interval interpretation. Changing orientation or color can preserve those elements. Sections 1.3 and 1.7 examine when the figures convey the same content.
+
+
+## The role of visualization in scientific inquiry
+
+Exploratory, diagnostic, inferential and communicative visualization address different questions at different stages of an analysis.
+
+### Exploratory visualization
+
+Use exploratory graphics to discover patterns before committing to an explanation [@tukey1977]. A scatterplot can reveal curvature or changing spread that a single correlation conceals. The observed pattern can guide model choice and motivate checks on unusual observations.
+
+### Diagnostic visualization
+
+Diagnostic visualization is concerned with examining
+the adequacy of a statistical model, computational
+procedure, or analytical assumption.
+
+Once a model has been fitted, graphical diagnostics
+can reveal discrepancies between the assumptions of
+the model and the characteristics of the observed data.
+
+Consider a regression model of the form
+
+$$
+Y_i = m(x_i;\boldsymbol{\theta})+\varepsilon_i,
+$$
+
+where $m(x_i;\boldsymbol{\theta})$ denotes the systematic
+component of the model and $\varepsilon_i$ denotes
+the random error.
+
+After estimating the model parameters, the residuals
+are given by
+
+$$
+e_i = y_i-m(x_i;\widehat{\boldsymbol{\theta}}).
+$$
+
+A graphical examination of the residuals may reveal
+systematic patterns, nonconstant variability, or
+unusual observations.
+
+Such patterns can provide evidence that certain
+features of the data are not adequately represented
+by the fitted model.
+
+Diagnostic visualization also plays an important role
+in scientific computing. Graphical representations of
+optimization trajectories, numerical errors, convergence
+behavior, and computational variability can help identify
+potential limitations of numerical procedures.
+
+A satisfactory diagnostic figure does not establish
+that every model assumption is correct. Rather, it
+provides information about particular aspects of
+model or computational adequacy.
+
+### Inferential visualization
+
+Inferential visualization is concerned with the
+graphical representation of quantities obtained
+through statistical inference.
+
+These quantities may include parameter estimates,
+confidence intervals, predictive distributions,
+hypothesis-test results, and estimated measures
+of uncertainty.
+
+Suppose that a scientific investigation concerns
+a parameter $\theta$, and that an analysis produces
+an estimate $\widehat{\theta}$ together with a
+confidence interval
+
+$$
+[L,U].
+$$
+
+A graphical representation of these quantities
+allows the reader to examine the location of the
+estimate, the extent of uncertainty, and its
+relationship to scientifically meaningful reference
+values.
+
+When several parameters or methods are being
+considered, graphical representations can facilitate
+comparisons that may be difficult to communicate
+through numerical tables alone.
+
+Nevertheless, the graphical representation must
+preserve the statistical interpretation of the
+underlying quantities.
+
+For example, a confidence interval for an estimated
+mean should not be interpreted as a prediction
+interval for an individual future observation.
+Although the two intervals may be represented using
+similar graphical elements, they address different
+scientific questions.
+
+Inferential visualization therefore requires both
+graphical competence and statistical understanding.
+
+### Communicative visualization
+
+Communicative visualization is concerned with
+presenting scientific information to an intended
+audience in a clear, accurate, and accessible manner.
+
+A figure prepared for communication may emphasize
+selected findings from a larger investigation.
+Its construction involves decisions concerning
+graphical form, layout, typography, color,
+annotation, and the amount of information presented.
+
+These decisions should be guided by the scientific
+message and the needs of the intended audience.
+
+For example, a figure intended for a research
+article may require detailed numerical information
+and compact presentation, whereas a figure intended
+for an oral presentation may require larger graphical
+elements and a more focused message.
+
+Differences in presentation need not imply differences
+in scientific content.
+
+The same estimated quantities may be communicated
+through several visual representations, provided
+that their values, definitions, and interpretations
+are appropriately preserved.
+
+The roles overlap. A residual plot may diagnose a deficiency and communicate it to a reader. The question and audience determine the emphasis.
+
+
+## Data, scientific quantities, and graphical representations
+
+Let $\mathcal D=((\boldsymbol x_i,y_i))_{i=1}^n$ denote the indexed design and response records. Let $T$ denote analysis, $G$ graphical construction and $E$ export. An analysis produces scientific quantities $\mathcal S=T(\mathcal D)$, such as estimates, forecasts or simulation summaries. Their interpretation also depends on metadata $\mathcal M$, including units, interval type and the analysis population. The declared scientific content is $\mathcal C=(\mathcal S,\mathcal M)$.
+
+$$
+\mathcal D\xrightarrow{T}\mathcal C\xrightarrow{G}\mathcal F\xrightarrow{E}\mathcal O .
+$$
+
+The first arrow includes associating metadata. Here $\mathcal F$ is the graphical representation and $\mathcal O$ the exported artifact. The stages are conceptually distinct even when software computes summaries during graphical construction.
+
+### A worked example: from observations to estimates
+
+The `mtcars` data contain vehicle weight and fuel economy for 32 cars. R's `lm()` fits a linear model for the mean response. The `predict.lm()` method calculates estimates and pointwise confidence limits at chosen weights [@r-lm; @r-predict].
+
+
+```{r}
+vehicle_model <- lm(mpg ~ wt, data = mtcars)
+
+coef(vehicle_model)
+```
+
+The fitted regression coefficients constitute scientific quantities derived from the original observations. The slope describes the model-based change in mean fuel economy in mpg for an additional 1,000 lb. Its sign indicates the direction of the estimated association. A curve of fitted means makes the magnitude interpretable over the observed range and avoids interpreting the intercept at zero vehicle weight as an observed condition.
+
+We may also obtain estimates of the mean response over
+a selected range of vehicle weights.
+
+```{r}
+vehicle_grid <- data.frame(
+  wt = seq(
+    min(mtcars$wt),
+    max(mtcars$wt),
+    length.out = 100
+  )
+)
+
+vehicle_predictions <- cbind(
+  vehicle_grid,
+  as.data.frame(
+    predict(
+      vehicle_model,
+      newdata = vehicle_grid,
+      interval = "confidence",
+      level = 0.95
+    )
+  )
+)
+```
+::: {#fig-vehicles layout-ncol=2}
+
+![Observed vehicles.](../figures/ch1/fig-observed-vehicles-1.png){#fig-vehicles-observed-vehicles fig-alt="Fuel economy tends to decrease with weight among the 32 cars, with substantial spread at similar weights."}
+
+![Fitted mean and pointwise 95% confidence limits.](../figures/ch1/fig-estimated-vehicles-1.png){#fig-vehicles-estimated-vehicles fig-alt="The fitted line declines with weight. The confidence ribbon widens toward both ends of the weight range."}
+
+Observed and fitted fuel economy for the same cars.
+:::
+
+In @fig-vehicles, one panel displays the observed vehicles and the other displays the fitted conditional mean. Its ribbon connects pointwise mean confidence limits. The observed negative association alone does not identify a causal effect; the ribbon does not give individual prediction limits or simultaneous coverage.
+
+
+## Visual aesthetics and scientific meaning
+
+The visual appearance of a scientific figure influences
+how the information represented by the figure is
+perceived and interpreted.
+
+Graphical decisions concerning position, color, shape,
+size, orientation, typography, and scale should
+therefore be guided by both aesthetic considerations
+and the scientific purpose of the representation.
+
+An effective scientific figure must balance visual
+clarity with fidelity to the information being
+represented.
+
+### Graphical encodings
+
+A graphical encoding establishes a correspondence
+between a scientific quantity and a visual property.
+
+For example, a quantitative variable may be represented
+by the position of a point along an axis, whereas a
+categorical variable may be represented by color or
+shape.
+
+Consider an observation consisting of three variables,
+
+$$
+(x_i,y_i,g_i),
+$$
+
+where $x_i$ and $y_i$ are quantitative variables and
+$g_i$ is a categorical variable.
+
+A scatterplot may represent $x_i$ and $y_i$ through
+horizontal and vertical positions, respectively, while
+using color to distinguish the categories of $g_i$.
+
+The visual properties of the resulting points therefore
+communicate several components of the observed
+information simultaneously.
+
+Common graphical encodings include:
+
+| Visual property | Typical scientific purpose |
+|-----------------|----------------------------|
+| Position | Quantitative values and relationships |
+| Length | Magnitudes and differences |
+| Color hue | Categorical distinctions |
+| Color intensity | Ordered or quantitative values |
+| Shape | Categorical distinctions |
+| Size | Magnitude or importance |
+| Line type | Groups, methods, or reference relationships |
+| Faceting | Comparisons across subsets or conditions |
+
+The appropriateness of an encoding depends on the
+nature of the variable and the scientific question.
+
+For example, position along a common scale [@cleveland1984] is often
+effective for comparing quantitative values, whereas
+distinct color hues are useful for distinguishing
+unordered categories.
+
+No single graphical encoding is appropriate for every
+scientific quantity.
+
+### Mapped and fixed aesthetics
+
+A useful distinction is that between graphical
+properties that encode scientific information and
+properties that are specified primarily for visual
+presentation.
+
+In the grammar of graphics, this distinction is
+reflected in the difference between mapping an
+aesthetic to a variable and assigning a fixed
+aesthetic value.
+
+Consider the `iris` dataset distributed with R.
+It contains measurements of sepal and petal dimensions
+for 150 flowers belonging to three species.
+
+The following figure represents the relationship
+between petal length and petal width using a fixed
+point color.
+
+::: {#fig-aesthetics layout-ncol=2}
+
+![Fixed point color.](../figures/ch1/fig-fixed-aesthetic-1.png){#fig-aesthetics-fixed-aesthetic fig-alt="Uniform orange points show a positive length-width relationship and a separate short-petal cluster."}
+
+![Species mapped to color and shape.](../figures/ch1/fig-mapped-aesthetic-1.png){#fig-aesthetics-mapped-aesthetic fig-alt="Circles, triangles and squares identify species without changing coordinates. Setosa forms the short-petal cluster."}
+
+One set of petal measurements with fixed or mapped graphical properties.
+:::
+
+In @fig-aesthetics, positions are unchanged. The second panel adds species information using color and shape. A fixed color does not identify an additional variable.
+
+### Color as a scientific encoding
+
+Color can serve several distinct purposes in scientific
+visualization.
+
+Categorical color palettes distinguish groups without
+necessarily implying an ordering among them.
+
+Sequential color palettes communicate ordered quantities,
+typically through systematic changes in lightness or
+intensity.
+
+Diverging color palettes communicate departures from
+a meaningful reference value, such as zero.
+
+The selection of a color palette should therefore
+depend on the structure of the quantity being represented.
+
+Consider a collection of estimated correlations.
+
+Because correlations range from $-1$ to $1$, with
+zero representing zero Pearson correlation,
+a diverging color palette centered at zero provides
+a natural representation.
+
+```{r}
+#| label: fig-diverging-correlation
+#| fig-alt: "Each colored tile prints its Pearson correlation. Weight and fuel economy correlate negatively, while displacement and weight correlate positively."
+#| fig-cap: "Correlations among selected automobile measurements, represented using a diverging color scale centered at zero."
+#| fig-width: 6.5
+#| fig-height: 5.5
+
+variables <- c("mpg", "disp", "hp", "wt", "qsec")
+
+correlations <- cor(mtcars[, variables])
+
+correlation_data <- as.data.frame(
+  as.table(correlations),
+  responseName = "correlation"
+)
+
+names(correlation_data)[1:2] <- c(
+  "variable1", "variable2"
+)
+
+ggplot(
+  correlation_data,
+  aes(
+    x = variable1,
+    y = variable2,
+    fill = correlation
+  )
+) +
+  geom_tile(colour = "white") +
+  geom_text(
+    aes(label = sprintf("%.2f", correlation)),
+    colour = "black",
+    size = 3.5
+  ) +
+  scale_fill_gradient2(
+    low = "#77B5D2",
+    mid = "#FFFFFF",
+    high = "#F2A65A",
+    midpoint = 0,
+    limits = c(-1, 1)
+  ) +
+  coord_equal() +
+  labs(
+    x = NULL,
+    y = NULL,
+    fill = "Correlation"
+  ) +
+  theme_scientivis("compact")
+```
+
+In @fig-diverging-correlation, the two color directions
+distinguish negative and positive correlations.
+
+The intensity of the color communicates the magnitude
+of the correlation, while the numerical labels provide
+a more precise representation.
+
+Using a meaningful reference value is important.
+A color scale centered at an arbitrary value could
+obscure the distinction between positive and negative
+relationships.
+
+Furthermore, color should not be the sole means of
+communicating essential information when alternative
+encodings are practical.
+
+Numerical labels, shapes, line types, and direct
+annotations can improve interpretability for readers
+with color vision deficiencies or when figures are
+reproduced in grayscale.
+
+In @fig-diverging-correlation, mpg is fuel economy, disp is displacement (cubic inches), hp is gross horsepower, wt is weight (thousands of pounds), and qsec is quarter-mile time (seconds). Zero Pearson correlation does not rule out a nonlinear relationship.
+
+### The influence of graphical scales
+
+The choice of graphical scale affects how differences
+and relationships are perceived.
+
+Even when the underlying numerical values remain
+unchanged, different axis limits can produce
+substantially different visual impressions.
+
+Consider three illustrative measurements on a common scale.
+
+::: {#fig-scales layout-ncol=2}
+
+![Bars from zero.](../figures/ch1/fig-zero-baseline-1.png){#fig-scales-zero-baseline fig-alt="Values 98, 100 and 102 produce nearly equal bar heights."}
+
+![Bars viewed from 96.](../figures/ch1/fig-truncated-baseline-1.png){#fig-scales-truncated-baseline fig-alt="Only bar sections above 96 appear. The last visible portion is three times the first despite only four units difference."}
+
+![Points on the restricted scale.](../figures/ch1/fig-point-comparison-1.png){#fig-scales-point-comparison fig-alt="The points 98, 100 and 102 are evenly spaced, without encoding lengths from a baseline."}
+
+Three displays of 98, 100 and 102. Cropping changes the apparent bar lengths.
+:::
+
+In @fig-scales, the cropped bars invite comparisons of lengths measured from 96. The point display uses the same viewing range but encodes values by position. Disclose restricted axes and use a meaningful baseline when length represents magnitude.
+
+### Visual hierarchy
+
+Visual hierarchy refers to the relative prominence
+of different graphical elements.
+
+A scientific figure may contain observed data,
+estimated relationships, uncertainty regions,
+reference lines, annotations, and explanatory labels.
+
+These elements do not necessarily have equal
+scientific importance.
+
+For example, a regression figure may emphasize the
+estimated relationship using a prominent line while
+representing uncertainty through a less prominent
+shaded region.
+
+A reference line may be visually distinguishable
+without competing with the principal scientific
+quantities.
+
+An effective visual hierarchy directs attention toward
+the information that is most relevant to the scientific
+question.
+
+However, reducing the visual prominence of an element
+must not make important scientific information
+inaccessible.
+
+Uncertainty, unusual observations, unfavorable results,
+and relevant limitations should not be obscured
+merely to produce a more attractive figure.
+
+
+## Representing uncertainty
+
+Scientific investigations frequently involve quantities
+that cannot be determined exactly from the available
+information.
+
+Observed measurements may exhibit natural variability,
+estimated parameters may be subject to sampling
+variation, predictions may be uncertain, and computational
+procedures may introduce approximation errors.
+
+An effective scientific figure should communicate
+relevant sources of uncertainty alongside the quantities
+being represented.
+
+However, uncertainty is not a single statistical concept.
+Different measures of uncertainty address different
+scientific questions and must therefore be distinguished
+when constructing and interpreting graphical
+representations.
+
+### Variability and estimation uncertainty
+
+Consider independent and identically distributed
+observations
+
+$$
+Y_1,\ldots,Y_n
+$$
+
+from a population with mean $\mu$ and variance
+$\sigma^2$.
+
+The sample mean is given by
+
+$$
+\overline{Y}
+=
+\frac{1}{n}\sum_{i=1}^{n}Y_i,
+$$
+
+and, for $n \ge 2$, the sample variance is given by
+
+$$
+s^2
+=
+\frac{1}{n-1}
+\sum_{i=1}^{n}(Y_i-\overline{Y})^2.
+$$
+
+The sample standard deviation,
+
+$$
+s=\sqrt{s^2},
+$$
+
+describes the observed variability among individual
+measurements.
+
+In contrast, the estimated standard error of the
+sample mean is
+
+$$
+\widehat{\operatorname{SE}}(\overline{Y})
+=
+\frac{s}{\sqrt{n}}.
+$$
+
+The theoretical standard error under independent sampling is $\sigma/\sqrt{n}$. The estimate substitutes the realized sample SD, $s$, and can fluctuate across samples.
+
+The distinction between these quantities is fundamental.
+
+The standard deviation concerns variability among
+individual observations, whereas the standard error
+concerns uncertainty associated with an estimator.
+
+As the sample size increases, the standard error of
+the sample mean generally decreases, even when the
+underlying population variability remains unchanged.
+
+Consequently, a small standard error does not imply
+that individual observations exhibit little variability.
+
+### A worked example: standard deviations and standard errors
+
+To illustrate this distinction, consider independent
+samples from a normal population with mean zero and
+standard deviation one.
+
+For a sample of size $n$, the theoretical standard
+deviation of an individual observation is
+
+$$
+\sigma=1,
+$$
+
+whereas the standard deviation of the sample mean is
+
+$$
+\operatorname{SD}(\overline{Y})
+=
+\frac{1}{\sqrt{n}}.
+$$
+
+The following example represents these quantities
+over a range of sample sizes.
+
+```{r}
+#| label: fig-sd-se
+#| fig-alt: "Individual SD remains one. The sample-mean standard error decreases as one over the square root of sample size."
+#| fig-cap: "Population standard deviation and standard error of the sample mean as functions of sample size."
+#| fig-width: 7
+#| fig-height: 4.5
+
+library(ggplot2)
+library(scientivis)
+
+sample_sizes <- seq(5, 200)
+
+uncertainty_curves <- rbind(
+  data.frame(
+    n = sample_sizes,
+    value = 1,
+    quantity = "Standard deviation"
+  ),
+  data.frame(
+    n = sample_sizes,
+    value = 1 / sqrt(sample_sizes),
+    quantity = "Standard error"
+  )
+)
+
+ggplot(
+  uncertainty_curves,
+  aes(
+    x = n,
+    y = value,
+    colour = quantity,
+    linetype = quantity
+  )
+) +
+  geom_line(linewidth = 1) +
+  scale_colour_manual(
+    values = c(
+      "Standard deviation" = "#287D8E",
+      "Standard error" = "#C65A16"
+    )
+  ) +
+  scale_y_continuous(
+    limits = c(0, 1.1)
+  ) +
+  labs(
+    x = "Sample size",
+    y = "Standard deviation or standard error",
+    colour = NULL,
+    linetype = NULL
+  ) +
+  theme_scientivis("compact")
+```
+
+As illustrated in @fig-sd-se, the population standard
+deviation remains constant, while the standard error
+of the sample mean decreases as the sample size
+increases.
+
+This example demonstrates that increasing the amount
+of information available for estimation can improve
+the precision of an estimator without reducing the
+variability of the underlying population.
+
+### Confidence intervals
+
+A confidence interval provides an interval estimate
+of an unknown parameter.
+
+Let $\theta$ denote a parameter of interest, and let
+
+$$
+[L(\mathcal{D}),U(\mathcal{D})]
+$$
+
+denote an interval constructed from observed data
+$\mathcal{D}$.
+
+A confidence interval procedure with nominal confidence
+level $1-\alpha$ is intended to satisfy
+
+$$
+\Pr_{\theta}
+\left\{
+L(\mathcal{D})
+\leq
+\theta
+\leq
+U(\mathcal{D})
+\right\}
+\geq 1-\alpha,
+$$
+
+when the procedure provides exact or conservative calibration under its assumptions. An approximate procedure targets the nominal level; actual coverage can be higher or lower.
+
+Under the frequentist interpretation, the parameter
+is fixed, while the interval varies across repeated
+samples.
+
+A realized 95% confidence interval should therefore
+not generally be interpreted as assigning probability
+0.95 to the fixed parameter lying within the observed
+interval.
+
+For an independent normal sample with unknown variance,
+a two-sided confidence interval for the population
+mean is given by
+
+$$
+\overline{Y}
+\pm
+t_{n-1,\,1-\alpha/2}
+\frac{s}{\sqrt{n}},
+$$
+
+where $t_{n-1,\,1-\alpha/2}$ denotes the corresponding
+quantile of the Student $t$ distribution. Exact calibration requires independent normal observations with common mean and variance. For an ordinary linear model, R uses the corresponding Student $t$ construction [@r-confint].
+
+Confidence intervals are frequently represented using
+points and interval segments.
+
+The point represents an estimated quantity, while
+the endpoints of the segment represent the lower
+and upper confidence limits.
+
+Such representations are particularly useful when
+several parameters or groups are being compared.
+
+### A worked example: group means and their uncertainty
+
+Consider the petal lengths of flowers belonging to
+the three species in the `iris` dataset.
+
+For each species, we calculate the sample mean,
+sample standard deviation, estimated standard error,
+and a two-sided 95% confidence interval based on
+the Student $t$ distribution.
+
+```{r}
+species_summary <- do.call(
+  rbind,
+  lapply(
+    split(iris$Petal.Length, iris$Species),
+    function(y) {
+      n <- length(y)
+      estimate <- mean(y)
+      sd <- sd(y)
+      se <- sd / sqrt(n)
+      critical <- qt(0.975, df = n - 1)
+
+      data.frame(
+        n = n,
+        estimate = estimate,
+        sd = sd,
+        se = se,
+        lower = estimate - critical * se,
+        upper = estimate + critical * se
+      )
+    }
+  )
+)
+
+species_summary$Species <- factor(
+  rownames(species_summary),
+  levels = levels(iris$Species)
+)
+
+rownames(species_summary) <- NULL
+```
+
+```{r}
+#| label: tbl-species-uncertainty
+#| tbl-cap: "Estimated petal-length means and associated uncertainty measures by species."
+#| echo: false
+
+knitr::kable(
+  species_summary[, c(
+    "Species", "n", "estimate",
+    "sd", "se", "lower", "upper"
+  )],
+  digits = 3
+)
+```
+
+The confidence limits in @tbl-species-uncertainty appear alongside the two spread measures in the comparison below.
+
+### Interpreting error bars
+
+State the meaning of an error bar explicitly. Alternative encodings can affect how readers perceive uncertainty [@correll2014].
+
+Error bars may represent several different quantities,
+including:
+
+- One or more standard deviations.
+- One or more standard errors.
+- Confidence intervals.
+- Prediction intervals.
+- Empirical quantiles.
+- Numerical error bounds.
+
+These quantities can have substantially different
+interpretations even when their graphical
+representations are identical.
+
+To illustrate this distinction, we construct three
+interval representations from the same species-specific
+summary statistics.
+
+```{r}
+#| label: fig-errorbar-comparison
+#| fig-alt: "The species means are unchanged. Within a species the SD bars are longest, the one-SE bars shortest, and the 95 percent t intervals between them."
+#| fig-cap: "Comparison of mean plus or minus one standard deviation, mean plus or minus one standard error, and nominal 95% confidence intervals."
+#| fig-width: 9
+#| fig-height: 4.5
+
+interval_data <- rbind(
+  transform(
+    species_summary,
+    type = "Mean +/- SD",
+    lo = estimate - sd,
+    hi = estimate + sd
+  ),
+  transform(
+    species_summary,
+    type = "Mean +/- SE",
+    lo = estimate - se,
+    hi = estimate + se
+  ),
+  transform(
+    species_summary,
+    type = "95% confidence interval",
+    lo = lower,
+    hi = upper
+  )
+)
+
+interval_data$type <- factor(
+  interval_data$type,
+  levels = c(
+    "Mean +/- SD",
+    "Mean +/- SE",
+    "95% confidence interval"
+  )
+)
+
+ggplot(
+  interval_data,
+  aes(x = Species, y = estimate)
+) +
+  geom_errorbar(
+    aes(ymin = lo, ymax = hi),
+    width = 0.15,
+    colour = "#C65A16",
+    linewidth = 0.8
+  ) +
+  geom_point(
+    colour = "#C65A16",
+    size = 3
+  ) +
+  facet_wrap(~ type, nrow = 1) +
+  labs(
+    x = "Species",
+    y = "Petal length (cm)"
+  ) +
+  theme_scientivis("compact")
+```
+
+All three panels in @fig-errorbar-comparison display
+the same estimated means.
+
+However, the intervals represent different quantities
+and have different scientific interpretations.
+
+The first panel describes dispersion through the
+sample standard deviation.
+
+The second panel describes estimated sampling
+variability through the standard error.
+
+The third panel displays intervals constructed
+according to a specified confidence interval procedure.
+
+The figure caption must therefore identify the
+meaning of the intervals explicitly.
+
+It is also important to recognize that visual overlap
+or separation of individual confidence intervals does
+not generally constitute a formal hypothesis test
+for differences between parameters.
+
+Such comparisons may require direct inference for
+the corresponding contrasts, accounting for the
+variances and dependencies of the estimators.
+
+### Confidence intervals and prediction intervals
+
+Another important distinction is that between
+uncertainty concerning an estimated mean response
+and uncertainty concerning an individual future
+observation.
+
+Consider the simple linear regression model
+
+$$
+Y_i=\beta_0+\beta_1x_i+\varepsilon_i,
+$$
+
+Conditional on the design, assume independent, normally distributed errors with mean zero and common variance $\sigma^2$. The design must have full column rank. The new error at a specified prediction weight must be independent of the estimation-sample errors under the same working model [@r-predict].
+
+The conditional mean response at a covariate value
+$x_0$ is
+
+$$
+\mu(x_0)=\beta_0+\beta_1x_0.
+$$
+
+Its estimator is
+
+$$
+\widehat{\mu}(x_0)
+=
+\widehat{\beta}_0+
+\widehat{\beta}_1x_0.
+$$
+
+Let
+
+$$
+\boldsymbol{z}_0=(1,x_0)^\top
+$$
+
+and let $X$ denote the full-rank regression design
+matrix.
+
+The estimated standard error of the fitted mean
+is
+
+$$
+\widehat{\operatorname{SE}}
+\{\widehat{\mu}(x_0)\}
+=
+\widehat{\sigma}
+\sqrt{
+\boldsymbol{z}_0^\top
+(X^\top X)^{-1}
+\boldsymbol{z}_0
+}.
+$$
+
+A future individual observation at $x_0$ introduces
+an additional source of variability.
+
+Under the assumed regression model, the estimated
+standard deviation of the prediction error is
+
+$$
+\widehat{\sigma}
+\sqrt{
+1+
+\boldsymbol{z}_0^\top
+(X^\top X)^{-1}
+\boldsymbol{z}_0
+}.
+$$
+
+The additional term reflects the variability of an
+individual future response around its conditional
+mean.
+
+Consequently, a prediction interval for an individual
+future observation is wider than the corresponding
+confidence interval for the conditional mean when
+constructed using the usual regression formulas
+at the same nominal level.
+
+### A worked example: mean estimation and prediction
+
+We return to the relationship between vehicle weight
+and fuel economy in the `mtcars` dataset.
+
+```{r}
+vehicle_model <- lm(mpg ~ wt, data = mtcars)
+
+vehicle_grid <- data.frame(
+  wt = seq(
+    min(mtcars$wt),
+    max(mtcars$wt),
+    length.out = 100
+  )
+)
+
+mean_interval <- predict(
+  vehicle_model,
+  newdata = vehicle_grid,
+  interval = "confidence",
+  level = 0.95
+)
+
+prediction_interval <- predict(
+  vehicle_model,
+  newdata = vehicle_grid,
+  interval = "prediction",
+  level = 0.95
+)
+
+vehicle_uncertainty <- data.frame(
+  wt = vehicle_grid$wt,
+  fit = mean_interval[, "fit"],
+  mean_lower = mean_interval[, "lwr"],
+  mean_upper = mean_interval[, "upr"],
+  prediction_lower = prediction_interval[, "lwr"],
+  prediction_upper = prediction_interval[, "upr"]
+)
+```
+
+```{r}
+#| label: fig-confidence-prediction
+#| fig-alt: "Fuel economy decreases with weight. The outer prediction limits for a new car are wider than the inner confidence limits for the mean."
+#| fig-cap: "Fitted mean fuel economy, pointwise 95% confidence intervals for the conditional mean, and pointwise 95% prediction intervals for individual future responses under the fitted linear model."
+#| fig-width: 7.5
+#| fig-height: 5
+
+ggplot(
+  vehicle_uncertainty,
+  aes(x = wt, y = fit)
+) +
+  geom_ribbon(
+    aes(
+      ymin = prediction_lower,
+      ymax = prediction_upper,
+      fill = "Prediction interval"
+    ),
+    alpha = 0.35
+  ) +
+  geom_ribbon(
+    aes(
+      ymin = mean_lower,
+      ymax = mean_upper,
+      fill = "Confidence interval"
+    ),
+    alpha = 0.65
+  ) +
+  geom_point(
+    data = mtcars,
+    aes(x = wt, y = mpg),
+    inherit.aes = FALSE,
+    colour = "grey35",
+    alpha = 0.75,
+    size = 2
+  ) +
+  geom_line(
+    colour = "#C65A16",
+    linewidth = 1
+  ) +
+  scale_fill_manual(
+    values = c(
+      "Prediction interval" = "#B4CBD5",
+      "Confidence interval" = "#F2A65A"
+    )
+  ) +
+  labs(
+    x = "Vehicle weight (1,000 lb)",
+    y = "Fuel economy (miles per US gallon)",
+    fill = NULL
+  ) +
+  theme_scientivis("compact")
+```
+
+The inner region in @fig-confidence-prediction
+represents uncertainty concerning the estimated
+conditional mean.
+
+The wider outer region represents uncertainty
+associated with predicting individual future
+responses under the fitted model.
+
+Both regions are constructed at a nominal level of
+95%, but they address different statistical questions.
+
+Furthermore, these regions consist of pointwise
+intervals. They should not be interpreted as
+simultaneous confidence or prediction bands over
+the entire covariate range.
+
+### Monte Carlo uncertainty
+
+Scientific investigations frequently use simulation
+to evaluate statistical procedures.
+
+For example, a simulation study may estimate the
+probability that a hypothesis test rejects a null
+hypothesis under a specified data-generating
+mechanism.
+
+Suppose that $B$ independent simulation replications
+are performed, and let
+
+$$
+R_b=
+\begin{cases}
+1, & \text{if replication }b\text{ results in rejection},\\
+0, & \text{otherwise}.
+\end{cases}
+$$
+
+The empirical rejection probability is
+
+$$
+\widehat{p}
+=
+\frac{1}{B}
+\sum_{b=1}^{B}R_b.
+$$
+
+If the replications are independent and share a
+common rejection probability $p$, then
+
+$$
+\operatorname{Var}(\widehat{p})
+=
+\frac{p(1-p)}{B}.
+$$
+
+A plug-in estimate of the Monte Carlo standard error is
+
+$$
+\widehat{\operatorname{MCSE}}(\widehat{p})
+=
+\sqrt{
+\frac{\widehat{p}(1-\widehat{p})}{B}
+}.
+$$
+
+If the empirical rejection probability is zero or one, the plug-in value is zero. This cannot establish certainty. Define the denominator and report unavailable outcomes, rather than treating them as non-rejections. The formula assumes independent replications with a common probability. Paired methods using the same generated samples have dependent estimates; differences require accounting for that dependence [@morris2019].
+
+Monte Carlo uncertainty reflects the finite number
+of simulation replications used to estimate an
+operating characteristic.
+
+It is distinct from the sampling uncertainty of
+an estimator calculated within an individual
+simulation replication.
+
+For example, a simulation study estimating the
+coverage probability of a confidence interval
+procedure involves two conceptually distinct
+quantities:
+
+1. The confidence interval constructed within each
+   replication.
+
+2. The Monte Carlo uncertainty associated with
+   estimating the coverage probability of the
+   confidence interval procedure.
+
+These quantities should not be confused when
+constructing simulation-study figures.
+
+### A worked example: Monte Carlo precision
+
+Consider estimation of a rejection probability equal
+to 0.05 under independent simulation replications.
+
+The following example illustrates how the theoretical
+Monte Carlo standard error changes with the number
+of replications.
+
+```{r}
+#| label: fig-monte-carlo-precision
+#| fig-alt: "For probability 0.05, Monte Carlo standard error falls steadily on log-log axes as replications rise from 100 to 100,000."
+#| fig-cap: "Theoretical Monte Carlo standard error for estimating a rejection probability of 0.05 under independent replications."
+#| fig-width: 7
+#| fig-height: 4.5
+
+replications <- unique(
+  round(
+    exp(
+      seq(log(100), log(100000), length.out = 200)
+    )
+  )
+)
+
+mc_precision <- data.frame(
+  B = replications,
+  mcse = sqrt(0.05 * 0.95 / replications)
+)
+
+ggplot(mc_precision, aes(x = B, y = mcse)) +
+  geom_line(
+    colour = "#C65A16",
+    linewidth = 1
+  ) +
+  scale_x_log10(
+    breaks = c(100, 1000, 10000, 100000),
+    labels = function(x) format(x, big.mark = ",", scientific = FALSE, trim = TRUE)
+  ) +
+  scale_y_log10() +
+  labs(
+    x = "Number of simulation replications",
+    y = "Monte Carlo standard error"
+  ) +
+  theme_scientivis("compact")
+```
+
+As illustrated in @fig-monte-carlo-precision,
+Monte Carlo uncertainty decreases as the number
+of independent replications increases.
+
+However, the reduction follows an inverse-square-root
+relationship.
+
+Reducing the Monte Carlo standard error by a factor
+of two therefore requires increasing the number of
+replications by a factor of four.
+
+The formula also demonstrates that the precision
+of an estimated rejection probability depends on
+the underlying probability itself.
+
+When reporting simulation results, the number of
+replications and the associated Monte Carlo
+uncertainty should be considered alongside the
+estimated operating characteristics.
+
+The plug-in Monte Carlo standard error may be
+misleading when the empirical probability is close
+to zero or one. In such circumstances, binomial
+confidence interval procedures provide useful
+alternatives to intervals based on a normal
+approximation.
+
+### Numerical uncertainty
+
+An additional source of uncertainty arises from
+numerical computation.
+
+Scientific quantities may depend on numerical
+integration, optimization, approximation, or other
+computational procedures that cannot generally be
+performed exactly.
+
+For example, suppose that a computational procedure
+produces an approximation $\widetilde{\theta}$ to
+a numerical target $\theta^\star$.
+
+The numerical error is
+
+$$
+e_{\mathrm{num}}
+=
+\widetilde{\theta}-\theta^\star.
+$$
+
+If a justified numerical error bound $\epsilon$ is
+available such that
+
+$$
+|\widetilde{\theta}-\theta^\star|
+\leq \epsilon,
+$$
+
+then the numerical target lies within
+
+$$
+[\widetilde{\theta}-\epsilon,
+ \widetilde{\theta}+\epsilon].
+$$
+
+This interval has a different interpretation from
+a statistical confidence interval.
+
+A deterministic numerical error bound describes a
+guaranteed enclosure under its stated assumptions,
+rather than the repeated-sampling coverage of a
+statistical interval procedure.
+
+Empirical discrepancies from a numerical reference
+should likewise not be described as guaranteed
+error bounds unless the necessary justification
+has been established.
+
+When numerical uncertainty is material to scientific
+interpretation, it should be communicated explicitly
+and distinguished from statistical and Monte Carlo
+uncertainty.
+
+### Principles for communicating uncertainty
+
+Name the uncertain quantity, its uncertainty source and interval procedure. State the nominal level and whether coverage is pointwise or simultaneous. Visual comparisons need their own inferential justification. [Chapter 4](04-statistical-graphics.qmd) applies these distinctions to structured estimates and predictions.
+
+## Reproducibility in scientific graphics
+
+Reconstruction depends on specifying inputs, analysis, graphics and export in the workflow introduced in Section 1.3.
+
+- **Computational reproducibility** concerns obtaining consistent results using the same data, code and specified computational procedures [@nase2019].
+- **Content reproducibility** concerns recovering the quantities, identities, units and interpretations a figure represents. Different styles can preserve this content.
+- **Visual reproducibility** concerns reconstructing appearance, including colors, typography, dimensions and layout.
+
+Independent scientific replication addresses the same question with new data. A reproduced calculation can still rest on an inappropriate model. Retain preprocessing and missingness rules, models and numerical settings, and the values supplied to the graph.
+
+### Reproducible data preparation
+
+The data used to construct a scientific figure
+should be identifiable and appropriately documented.
+
+For publicly available datasets, the source,
+version, and relevant access information should
+be recorded.
+
+For internally collected datasets, the researcher
+should preserve the relationship between the
+original observations and the analytical dataset,
+subject to applicable confidentiality and data
+governance requirements.
+
+Data preparation may involve:
+
+- Selecting observations and variables.
+- Handling missing values.
+- Defining groups and categories.
+- Transforming measurements.
+- Constructing derived variables.
+- Aggregating observations.
+
+Each of these operations can affect the scientific
+quantities represented in the resulting figure.
+
+Consequently, data preparation should not be
+regarded as an incidental part of graphical
+construction.
+
+Whenever possible, transformations should be
+performed through documented code rather than
+through undocumented manual editing.
+
+This makes it easier to reconstruct the analytical
+dataset and investigate discrepancies between
+alternative representations.
+
+### Reproducible statistical computation
+
+Scientific graphics frequently represent quantities
+obtained from statistical models or computational
+procedures.
+
+The corresponding analytical specifications should
+therefore be recorded alongside the graphical
+workflow.
+
+Depending on the application, these specifications
+may include model formulas, estimation procedures,
+confidence levels, optimization methods, numerical
+tolerances, and simulation settings.
+
+Consider again the linear regression model
+
+$$
+Y_i=\beta_0+\beta_1x_i+\varepsilon_i.
+$$
+
+A figure representing estimated regression
+coefficients should be traceable to the fitted
+model and the procedure used to obtain their
+associated uncertainty measures.
+
+Storing only the final graphical output may make
+it difficult to determine whether the displayed
+intervals were constructed using standard errors,
+confidence limits, or another procedure.
+
+Preserving the analytical results separately
+from their graphical representation helps avoid
+this ambiguity.
+
+### A worked example: preserving scientific results
+
+Consider a multiple linear regression model
+relating automobile fuel economy to vehicle
+weight and horsepower.
+
+The example uses the `mtcars` dataset distributed
+with R.
+
+We first fit the statistical model.
+
+```{r}
+library(ggplot2)
+library(scientivis)
+
+repro_model <- lm(
+  mpg ~ wt + hp,
+  data = mtcars
+)
+
+repro_model
+```
+
+We then extract the estimated regression coefficients
+and their nominal 95% confidence intervals.
+
+```{r}
+repro_intervals <- confint(
+  repro_model,
+  level = 0.95
+)
+
+repro_results <- data.frame(
+  parameter = names(coef(repro_model)),
+  estimate = unname(coef(repro_model)),
+  lower = repro_intervals[, 1],
+  upper = repro_intervals[, 2],
+  row.names = NULL
+)
+
+repro_results
+```
+
+The resulting data frame explicitly records
+the scientific quantities intended for subsequent
+graphical representation.
+
+The confidence intervals are obtained under
+the assumptions of the fitted linear regression
+model.
+
+For this graphical example, we select the two
+slope coefficients and retain their original
+measurement units.
+
+The intercept remains part of the stored
+analytical results but is not included in
+the figure.
+
+```{r}
+repro_slopes <- subset(
+  repro_results,
+  parameter != "(Intercept)"
+)
+
+repro_slopes$parameter_label <- factor(
+  repro_slopes$parameter,
+  levels = c("wt", "hp"),
+  labels = c(
+    "Vehicle weight (per 1,000 lb)",
+    "Horsepower (per hp)"
+  )
+)
+```
+
+The graphical representation can now be
+constructed directly from the stored quantities.
+
+```{r}
+#| label: fig-reproducible-estimates
+#| fig-alt: "Both slopes are negative with marked zero references. The weight and horsepower panels have different coefficient scales and units."
+#| fig-cap: "Estimated regression coefficients and nominal 95% confidence intervals reconstructed from explicitly stored analytical results. Separate scales accommodate the different coefficient units."
+#| fig-width: 8
+#| fig-height: 3.8
+
+repro_plot <- ggplot(
+  repro_slopes,
+  aes(x = estimate, y = parameter_label)
+) +
+  geom_vline(
+    xintercept = 0,
+    linetype = "dashed",
+    colour = "grey50"
+  ) +
+  geom_segment(
+    aes(
+      x = lower,
+      xend = upper,
+      yend = parameter_label
+    ),
+    linewidth = 0.9,
+    colour = "#C65A16"
+  ) +
+  geom_point(
+    colour = "#C65A16",
+    size = 3.2
+  ) +
+  facet_wrap(
+    ~ parameter_label,
+    scales = "free",
+    nrow = 1
+  ) +
+  labs(
+    x = "Estimated regression coefficient",
+    y = NULL
+  ) +
+  theme_scientivis("compact") +
+  theme(
+    axis.text.y = element_blank(),
+    axis.ticks.y = element_blank()
+  )
+
+repro_plot
+```
+
+The figure can be reconstructed from
+`repro_slopes` without refitting the
+statistical model.
+
+This separation is particularly useful when
+the original analysis involves substantial
+computational effort.
+
+The stored scientific quantities may be
+reused to produce alternative graphical
+representations, provided that their values,
+definitions, units, and interpretations
+are preserved.
+
+The two regression coefficients have different
+units. Their numerical magnitudes should not
+be interpreted as directly comparable measures
+of scientific importance.
+
+The separate horizontal scales emphasize
+the interpretation of each coefficient in
+its own units.
+
+### Reproducible simulation
+
+Simulation studies introduce additional
+considerations because their results depend
+on randomly generated quantities.
+
+A random-number seed can be used to reproduce
+a sequence of pseudorandom numbers under a
+compatible random-number generation procedure
+and software environment.
+
+For example:
+
+```{r}
+set.seed(2027)
+
+simulation_sample <- rnorm(
+  n = 100,
+  mean = 0,
+  sd = 1
+)
+
+mean(simulation_sample)
+sd(simulation_sample)
+```
+
+Repeating the same random-number generation
+procedure with the same seed and compatible
+random-number generator reproduces the
+generated sample.
+
+```{r}
+set.seed(2027)
+
+repeated_sample <- rnorm(
+  n = 100,
+  mean = 0,
+  sd = 1
+)
+
+identical(
+  simulation_sample,
+  repeated_sample
+)
+```
+
+However, recording a seed alone is not
+sufficient to establish complete
+computational reproducibility.
+
+The random-number generator, software
+environment, simulation algorithm, and order
+of random-number generation may also affect
+the results.
+
+In parallel simulation studies, reproducible
+random-number streams require particular
+attention because the assignment and
+execution order of simulation tasks may
+change.
+
+A reproducible simulation workflow should
+therefore distinguish the scientific
+identity of a simulation replication from
+the computational circumstances under
+which it is executed.
+
+The choice of random-number seed should
+not be guided by a desire to obtain
+particularly favorable simulation results.
+
+### A worked example: a reproducible simulation figure
+
+We illustrate a small simulation study
+examining the sampling variability of the
+sample mean.
+
+Suppose that independent observations are
+generated from a standard normal population.
+
+For a sample of size $n$, the sample mean
+has variance
+
+$$
+\operatorname{Var}(\overline{Y})
+=
+\frac{1}{n}.
+$$
+
+We generate 1000 independent sample means
+for each of three sample sizes.
+
+```{r}
+set.seed(2027)
+
+repro_sample_sizes <- c(10, 30, 100)
+repro_B <- 1000
+
+repro_simulation <- do.call(
+  rbind,
+  lapply(repro_sample_sizes, function(n) {
+    data.frame(
+      n = n,
+      replication = seq_len(repro_B),
+      estimate = replicate(
+        repro_B,
+        mean(rnorm(n))
+      )
+    )
+  })
+)
+
+repro_simulation$sample_size <- factor(
+  repro_simulation$n,
+  levels = repro_sample_sizes,
+  labels = paste("n =", repro_sample_sizes)
+)
+```
+
+The simulation output is stored in a data
+frame containing the sample size, replication
+identifier, and corresponding estimate.
+
+The sampling distributions can then be
+represented graphically.
+
+```{r}
+#| label: fig-reproducible-simulation
+#| fig-alt: "The simulated sample means center near zero with tighter spread at larger sample sizes."
+#| fig-cap: "Empirical sampling distributions of the sample mean based on 1000 independent simulation replications per sample size."
+#| fig-width: 9
+#| fig-height: 4
+
+ggplot(
+  repro_simulation,
+  aes(x = estimate)
+) +
+  geom_histogram(
+    aes(y = after_stat(density)),
+    binwidth = 0.05,
+    boundary = 0,
+    fill = "#E5A36F",
+    colour = "white"
+  ) +
+  geom_vline(
+    xintercept = 0,
+    colour = "#333333",
+    linetype = "dashed",
+    linewidth = 0.7
+  ) +
+  facet_wrap(
+    ~ sample_size,
+    nrow = 1
+  ) +
+  labs(
+    x = "Sample mean",
+    y = "Density"
+  ) +
+  theme_scientivis("compact")
+```
+
+The empirical sampling distributions in
+@fig-reproducible-simulation become
+increasingly concentrated around zero
+as the sample size increases.
+
+This behavior is consistent with the
+theoretical sampling variance of the
+sample mean.
+
+The empirical standard deviations can
+also be compared with their theoretical
+counterparts.
+
+```{r}
+#| label: tbl-reproducible-simulation
+#| tbl-cap: "Empirical and theoretical standard deviations of the sample mean."
+#| echo: false
+
+repro_mc_summary <- do.call(
+  rbind,
+  lapply(
+    split(
+      repro_simulation,
+      repro_simulation$n
+    ),
+    function(d) {
+      n <- unique(d$n)
+
+      data.frame(
+        sample_size = n,
+        replications = nrow(d),
+        empirical_sd = sd(d$estimate),
+        theoretical_sd = 1 / sqrt(n)
+      )
+    }
+  )
+)
+
+knitr::kable(
+  repro_mc_summary,
+  digits = 4
+)
+```
+
+The empirical and theoretical standard
+deviations need not be identical because
+the empirical quantities are estimated
+from a finite number of simulation
+replications.
+
+The figure and numerical summary are both
+constructed from the same stored simulation
+results.
+
+This provides a transparent relationship
+between the graphical and numerical
+representations of the experiment.
+
+### Reproducible figure export
+
+A reproducible figure specification does
+not necessarily guarantee identical
+appearance across every graphics device
+or computing environment.
+
+Differences in font availability, rendering
+software, operating systems, graphics devices,
+and output formats may affect the final
+appearance of a figure.
+
+The export specifications should therefore
+be recorded when visual appearance is
+important.
+
+For example, the preceding regression
+figure can be exported using `ggsave()`.
+
+```{r}
+#| eval: false
+
+ggsave(
+  filename = "regression_estimates.pdf",
+  plot = repro_plot,
+  width = 8,
+  height = 3.8,
+  units = "in",
+  bg = "white"
+)
+```
+
+This example explicitly identifies the
+figure, output format, physical dimensions,
+and background color.
+
+For raster output, the image resolution
+should also be specified.
+
+```{r}
+#| eval: false
+
+ggsave(
+  filename = "regression_estimates.png",
+  plot = repro_plot,
+  width = 8,
+  height = 3.8,
+  units = "in",
+  dpi = 300,
+  bg = "white"
+)
+```
+
+The PDF and PNG outputs may represent
+the same scientific figure while differing
+in their underlying graphical formats.
+
+Vector formats are often advantageous
+for figures containing lines, points,
+text, and other scalable graphical
+elements.
+
+Raster formats may be appropriate for
+digital displays, image-based figures,
+or publication systems requiring
+specific image formats.
+
+The choice should be guided by the
+requirements of the intended medium.
+
+Visual reproducibility does not necessarily
+require byte-for-byte identity between
+exported files.
+
+The relevant standard depends on whether
+the objective is preservation of scientific
+content, graphical appearance, or exact
+computational output.
+
+Record the software versions and, where relevant, the random-number generator, seed and stream assignment. Document image dimensions, background and raster resolution. Two export devices can preserve content while producing different file bytes.
+
+
+## Scientific integrity and graphical consistency
+
+**Scientific validity** concerns the appropriateness of a procedure, its assumptions and the conclusions drawn from it. **Graphical fidelity** concerns whether declared quantities are encoded accurately. A faithfully displayed interval may still be statistically invalid.
+
+**Scientific consistency** concerns whether representations preserve specified estimates, endpoints, identities, units and interpretations. Two representations can be individually faithful while encoding different input tables. Cropping a confidence limit or mislabelling transformed units can also change what a reader learns from a figure.
+
+### Sources of graphical inconsistency
+
+Graphical inconsistencies may arise at several
+stages of scientific communication.
+
+They may result from errors in data preparation,
+incorrect variable mappings, mismatched labels,
+inappropriate transformations, or changes to
+scientific quantities during figure construction.
+
+For example, a researcher may inadvertently:
+
+- Associate an estimate with the wrong parameter.
+- Display confidence limits calculated for a
+  different model.
+- Reverse the labels associated with two methods.
+- Represent standard errors as confidence intervals.
+- Combine incompatible measurement units.
+- Omit simulation failures without documenting
+  their treatment.
+- Use different numerical results in figures
+  intended to represent the same analysis.
+- Change the scientific meaning of a graphical
+  encoding while modifying its presentation.
+
+Some of these errors may be difficult to detect
+through visual inspection alone.
+
+A figure may appear polished, internally coherent,
+and scientifically plausible while representing
+incorrect or inconsistent information.
+
+This motivates the preservation of explicitly
+defined scientific quantities throughout the
+graphical workflow.
+
+### A worked example: preserving scientific content
+
+Consider the relationship between fuel economy
+and vehicle weight in the `mtcars` dataset.
+
+We fit a simple linear regression model and
+extract the estimated slope and its nominal
+95% confidence interval.
+
+```{r}
+library(ggplot2)
+library(scientivis)
+
+integrity_model <- lm(
+  mpg ~ wt,
+  data = mtcars
+)
+
+integrity_ci <- confint(
+  integrity_model,
+  parm = "wt",
+  level = 0.95
+)
+
+integrity_result <- data.frame(
+  parameter = "Vehicle weight",
+  estimate = unname(coef(integrity_model)["wt"]),
+  lower = unname(integrity_ci[1, 1]),
+  upper = unname(integrity_ci[1, 2])
+)
+
+integrity_result
+```
+
+The slope represents the estimated change
+in mean fuel economy, measured in miles
+per US gallon, associated with a
+1,000-pound increase in vehicle weight
+under the fitted linear model.
+
+The interval represents a nominal 95%
+confidence interval for the regression
+slope under the assumptions of that
+model.
+
+The following pair draws its scientific quantities from the same data frame.
+
+::: {#fig-interval-views layout-ncol=2}
+
+![Horizontal interval.](../figures/ch1/fig-integrity-original-1.png){#fig-interval-views-integrity-original fig-alt="The slope is about minus 5.34 mpg per 1,000 lb. Both limits, minus 6.49 and minus 4.20, are left of zero."}
+
+![Vertical interval.](../figures/ch1/fig-integrity-alternative-1.png){#fig-interval-views-integrity-alternative fig-alt="The same slope and limits appear in a vertical interval entirely below zero."}
+
+Different orientations of the same slope and pointwise 95% confidence limits.
+:::
+
+In @fig-interval-views, orientation, color and shape change while the estimate, limits, units and zero reference are retained.
+
+### A deliberately altered representation
+
+To illustrate a scientific inconsistency,
+suppose that the estimate and both
+confidence limits are deliberately
+increased by two units.
+
+This modification is introduced solely
+for educational purposes.
+
+The altered quantities are not results
+of the fitted regression model.
+
+```{r}
+integrity_altered <- transform(
+  integrity_result,
+  estimate = estimate + 2,
+  lower = lower + 2,
+  upper = upper + 2
+)
+
+integrity_altered
+```
+
+We construct a comparison between the
+original scientific quantities and the
+deliberately altered quantities.
+
+```{r}
+integrity_comparison <- rbind(
+  transform(
+    integrity_result,
+    representation = "Original result"
+  ),
+  transform(
+    integrity_altered,
+    representation = "Altered result"
+  )
+)
+
+integrity_comparison$representation <- factor(
+  integrity_comparison$representation,
+  levels = c(
+    "Altered result",
+    "Original result"
+  )
+)
+```
+
+```{r}
+#| label: fig-integrity-altered
+#| fig-alt: "The altered estimate and limits are two units to the right of the original. The shifted values are a teaching control."
+#| fig-cap: "Comparison of the actual regression result with a deliberately altered educational negative control. The altered quantities are not estimates from the fitted model."
+#| fig-width: 7.5
+#| fig-height: 4
+
+ggplot(
+  integrity_comparison,
+  aes(
+    x = estimate,
+    y = representation,
+    colour = representation
+  )
+) +
+  geom_vline(
+    xintercept = 0,
+    linetype = "dashed",
+    colour = "grey50"
+  ) +
+  geom_segment(
+    aes(
+      x = lower,
+      xend = upper,
+      yend = representation
+    ),
+    linewidth = 1
+  ) +
+  geom_point(size = 3.5) +
+  scale_colour_manual(
+    values = c(
+      "Original result" = "#C65A16",
+      "Altered result" = "#B33636"
+    )
+  ) +
+  coord_cartesian(
+    xlim = c(-8, 0.5)
+  ) +
+  labs(
+    x = "Change in mpg per 1,000 lb",
+    y = NULL
+  ) +
+  theme_scientivis("compact") +
+  theme(
+    legend.position = "none"
+  )
+```
+
+The original and altered representations
+use essentially the same graphical
+construction.
+
+However, they no longer represent the
+same numerical results.
+
+Their graphical similarity does not
+establish scientific consistency.
+
+Both sets of quantities can be displayed
+accurately by a graphical procedure.
+
+Only the original quantities correspond
+to the fitted regression model.
+
+This example demonstrates why examining
+the fidelity of an individual representation
+and comparing the scientific content
+of two representations are distinct
+operations.
+
+Within-figure checks compare encodings with declared inputs. Between-figure checks ask whether relevant content and graphical purpose agree. A semantic contract identifies obligations for a supported check. Such checks cannot recover omitted context, validate a regression model or assess rendered accessibility on their own. This ordinary ggplot2 example illustrates the distinction. Chapter 5 develops the registered auditing interfaces.
+
+
+### Limitations of graphical verification
+
+A graphical audit checks specified conditions. Data quality, model adequacy, interval validity, causal interpretation and accessibility require separate evidence. [Chapter 5](05-scientific-integrity.qmd) defines the supported audit scope.
+
+## The ScientiVis framework
+
+ScientiVis builds on the layered grammar implemented by ggplot2 [@wickham2010]. Data, mappings, graphical elements, statistical transformations, scales and coordinates determine what is drawn. Themes control presentation, including typography, panel backgrounds and grids. Applying `theme_scientivis()` to an existing ggplot does not require changing its data or mappings.
+
+The following runnable example uses `faithful`. The compared views in @fig-styling retain the same point coordinates.
+
+```{r}
+framework_plot <- ggplot(faithful, aes(eruptions, waiting)) +
+  geom_point(colour = "#C65A16", size = 2.5, alpha = 0.75) +
+  labs(title = "Old Faithful geyser",
+       x = "Eruption duration (minutes)",
+       y = "Waiting time (minutes)")
+styled_framework_plot <- framework_plot + theme_scientivis("compact")
+coordinates <- function(plot) ggplot_build(plot)$data[[1]][c("x", "y")]
+stopifnot(identical(coordinates(framework_plot), coordinates(styled_framework_plot)))
+```
+
+::: {#fig-styling layout-ncol=2}
+
+![Default ggplot2.](../figures/ch1/fig-framework-ggplot-1.png){#fig-styling-framework-ggplot fig-alt="Two clusters show longer waiting times for longer eruptions against a gray grid."}
+
+![ScientiVis Compact theme.](../figures/ch1/fig-framework-scientivis-1.png){#fig-styling-framework-scientivis fig-alt="The same groups and coordinates are visible against white with no major grid."}
+
+Old Faithful observations with the same point mapping and different themes.
+:::
+
+Ordinary ggplot2 styling is sufficient for many exploratory displays. ScientiVis also provides registered scientific results and graphics, with explicit inputs and limited specification checks. Chapter 3 develops themes and palettes, Chapter 4 develops structured statistical graphics, and Chapter 5 examines auditing and comparison.
+
+
+## Summary and exercises
+
+Begin with the question, identify the quantities of interest and select encodings that make their meaning clear. Observations, estimated means, individual predictions and measures of uncertainty can be drawn with similar marks but answer different questions. Preserve the numerical inputs and check statistical interpretation separately from appearance.
+
+For a first pass, use Exercises **1.1, 1.4, 1.6, 1.9, 1.13 and 1.15**. The other exercises are extensions. The integrated assignment can serve as a take-home project.
+
+First identify an estimand and the units in which it is expressed. When an interval is part of your answer, state the population or future observation it concerns, what varies across repeated samples, and whether the coverage statement is pointwise or simultaneous. In computational work, retain a small table of the values sent to the figure. Record whether alternative plots depend on that same table or on a new calculation. For the final assignment, show how those values connect to your interpretation of the figure.
+
+### Conceptual exercises
+
+#### Exercise 1.1: Numerical summaries and graphical structure
+
+Explain why two datasets with approximately
+equal means, variances, and correlations may
+exhibit substantially different graphical
+structures.
+
+Use Anscombe's quartet to identify at least
+three features of data that conventional
+numerical summaries may fail to reveal.
+
+Discuss why a graphical representation should
+complement rather than necessarily replace
+numerical summaries.
+
+#### Exercise 1.2: The purpose of a scientific figure
+
+For each of the following graphical representations,
+identify its principal scientific purpose:
+
+a. A histogram of observed measurements.
+
+b. A plot of residuals against fitted values
+   from a regression model.
+
+c. A graphical representation of estimated
+   regression coefficients and confidence
+   intervals.
+
+d. A simplified figure prepared for a
+   scientific conference presentation.
+
+e. A plot of numerical approximation error
+   against computational resolution.
+
+Explain whether any of these representations
+may serve more than one scientific purpose.
+
+#### Exercise 1.3: Data and scientific quantities
+
+Consider a dataset containing measurements of
+blood pressure, age, and body mass index.
+
+A researcher fits a regression model and
+constructs the following figures:
+
+a. A scatterplot of blood pressure against age.
+
+b. A graphical representation of the estimated
+   regression coefficients.
+
+c. A fitted conditional mean response curve. State how BMI is held fixed or averaged when evaluating the curve over age.
+
+d. A histogram of regression residuals.
+
+For each figure, identify the scientific
+quantities being represented.
+
+Explain which quantities are directly observed
+and which are derived from statistical analysis.
+
+#### Exercise 1.4: Graphical encodings
+
+Suppose that a dataset contains two quantitative
+variables and one categorical variable.
+
+Describe three graphical representations
+that communicate information about all
+three variables.
+
+Discuss the advantages and limitations of
+using color, shape, and faceting to represent
+the categorical variable.
+
+Explain why the selection of an appropriate
+encoding depends on the scientific question.
+
+#### Exercise 1.5: Visual presentation and scientific content
+
+Suppose that two figures display the same
+estimated parameters and confidence intervals.
+
+The figures differ in their background colors,
+point shapes, and orientations.
+
+Under what conditions may the two figures
+be regarded as scientifically consistent?
+
+Identify three graphical modifications that
+could alter their scientific interpretation
+even if the original numerical values remain
+unchanged.
+
+#### Exercise 1.6: Understanding uncertainty
+
+A researcher reports an estimated population
+mean of 12.5, accompanied by an error bar
+extending from 11.5 to 13.5.
+
+Explain why the numerical endpoints alone
+are insufficient to determine the meaning
+of the error bar.
+
+Describe how the interpretation would differ
+if the interval represented:
+
+a. The mean plus or minus one standard deviation.
+
+b. The mean plus or minus one standard error.
+
+c. A 95% confidence interval.
+
+d. A 95% prediction interval for an explicitly specified future outcome.
+
+e. A deterministic numerical error bound.
+
+#### Exercise 1.7: Reproducibility and scientific validity
+
+A researcher provides all data, code,
+software versions, and graphical specifications
+required to reproduce a figure.
+
+An independent researcher successfully
+reconstructs the figure but subsequently
+identifies an inappropriate assumption in
+the statistical model.
+
+Discuss whether the original graphical workflow
+was reproducible.
+
+Does successful reproduction establish
+scientific validity?
+
+Explain the distinction between these
+two considerations.
+
+#### Exercise 1.8: Scientific auditing
+
+Consider two graphical representations
+constructed from different collections of
+estimated parameters.
+
+Each figure faithfully represents its own
+declared scientific quantities.
+
+Explain why successful individual-figure
+audits do not necessarily imply successful
+scientific comparison between the figures.
+
+Under what circumstances would the difference
+between their scientific quantities constitute
+an inconsistency rather than an intentional
+scientific distinction?
+
+### Computational exercises
+
+The following exercises use R, ggplot2, and
+ScientiVis.
+
+Load the required packages before beginning.
+
+```{r}
+#| eval: false
+
+library(ggplot2)
+library(scientivis)
+```
+
+#### Exercise 1.9: Investigating Anscombe's quartet
+
+Use the `anscombe` dataset distributed with R.
+
+a. Compute the mean and sample variance of
+   each explanatory and response variable.
+
+b. Compute the correlation for each pair
+   of designated variables within each of the four datasets.
+
+c. Fit a simple linear regression model
+   to each dataset.
+
+d. Construct a four-panel scatterplot
+   displaying the observations and fitted
+   regression relationships.
+
+e. Apply a ScientiVis theme to the
+   resulting figure.
+
+Compare your graphical observations with
+the numerical summaries.
+
+Identify the dataset for which a single
+high-leverage observation largely determines
+the fitted relationship.
+
+#### Exercise 1.10: Mapped and fixed aesthetics
+
+Use the `iris` dataset distributed with R.
+
+Construct a scatterplot of sepal length (vertical axis) against sepal width (horizontal axis). Label both axes in centimeters.
+
+a. Assign a fixed color to all observations.
+
+b. Modify the figure so that color encodes
+   flower species.
+
+c. Modify the figure so that both color
+   and shape encode flower species.
+
+d. Construct an alternative representation
+   using faceting.
+
+Apply the same ScientiVis theme to all
+four figures.
+
+Explain which scientific quantities are
+preserved and which additional information
+is communicated by each representation.
+
+#### Exercise 1.11: Comparing visual presentations
+
+Construct the following scatterplot.
+
+```{r}
+#| eval: false
+
+exercise_plot <- ggplot(
+  faithful,
+  aes(x = eruptions, y = waiting)
+) +
+  geom_point(
+    colour = "#C65A16",
+    size = 2.5
+  ) +
+  labs(
+    x = "Eruption duration (minutes)",
+    y = "Waiting time (minutes)"
+  )
+```
+
+Apply each of the six ScientiVis themes
+to the same underlying figure.
+
+The available theme names in the version
+used for this text are:
+
+```{r}
+#| eval: false
+
+c(
+  "standard",
+  "display",
+  "faceted",
+  "compact",
+  "poster_grid",
+  "framed"
+)
+```
+
+For example:
+
+```{r}
+#| eval: false
+
+exercise_plot +
+  theme_scientivis("compact")
+```
+
+Compare the resulting figures with respect
+to readability, typography, graphical
+hierarchy, and suitability for different
+communication environments.
+
+Explain why selecting a theme is not
+equivalent to selecting a statistical
+model or a graphical encoding.
+
+#### Exercise 1.12: Standard deviation and standard error
+
+Generate independent observations from a
+standard normal population.
+
+Use sample sizes of 10, 50, and 200.
+
+For each sample size, calculate:
+
+a. The sample mean.
+
+b. The sample standard deviation.
+
+c. The estimated standard error of the
+   sample mean.
+
+d. A two-sided 95% Student t confidence
+   interval for the population mean.
+
+Set a random-number seed before generating
+the samples.
+
+Construct graphical representations of
+the resulting estimates and uncertainty
+measures.
+
+Explain why the sample standard deviations
+need not decrease systematically as the
+sample size increases, while the theoretical
+standard error decreases according to
+$1/\sqrt{n}$.
+
+#### Exercise 1.13: Mean estimation and prediction
+
+Use the `mtcars` dataset.
+
+Fit a simple linear regression model
+relating fuel economy to vehicle weight.
+
+```{r}
+#| eval: false
+
+exercise_model <- lm(
+  mpg ~ wt,
+  data = mtcars
+)
+```
+
+Construct a sequence of vehicle weights
+covering the observed covariate range.
+
+Calculate pointwise 95% confidence intervals
+for the conditional mean response and
+pointwise 95% prediction intervals for
+individual future responses under the same working model, with errors independent of those in the estimation sample.
+
+Represent both sets of intervals in a
+single graphical representation.
+
+Apply a ScientiVis theme.
+
+Explain why the prediction intervals
+are wider and why neither shaded region
+should be interpreted as a simultaneous
+band over the complete covariate range.
+
+#### Exercise 1.14: Monte Carlo precision
+
+Suppose that a simulation study aims to
+estimate a rejection probability of 0.05.
+
+Calculate the theoretical Monte Carlo
+standard error for each of the following
+numbers of independent replications:
+
+$$
+B\in\{100,500,1000,5000,10000\}.
+$$
+
+Repeat the calculation for rejection
+probabilities of 0.25 and 0.50.
+
+Construct a figure representing Monte Carlo
+standard error as a function of the number
+of replications for all three probabilities.
+
+Use distinct graphical encodings to
+differentiate the probability values.
+
+Apply a ScientiVis theme.
+
+Explain why the Monte Carlo standard error
+is largest when the underlying probability
+equals 0.50 for a fixed number of
+replications.
+
+Determine how many independent replications
+are required to achieve a theoretical
+Monte Carlo standard error no greater
+than 0.002 when $p=0.05$.
+
+#### Exercise 1.15: Reproducible simulation
+
+Generate 1000 independent sample means
+from a standard normal population using
+a sample size of 25.
+
+Store the simulation output in a data
+frame containing the replication
+identifier and corresponding estimate.
+
+Construct a histogram of the sample means.
+
+Calculate their empirical standard
+deviation and compare it with the
+theoretical value.
+
+Repeat the simulation using the same
+random-number seed and compatible
+random-number generation settings.
+
+Verify whether the resulting simulation
+outputs are identical.
+
+Using the original stored results,
+construct a second graphical representation
+with a different ScientiVis theme.
+
+Explain why the change in visual
+presentation does not require repeating
+the simulation.
+
+### Critical evaluation exercises
+
+#### Exercise 1.16: Misleading graphical scales
+
+Consider the following illustrative data.
+
+| Group | Measurement |
+|-------|------------:|
+| A     |          98 |
+| B     |         100 |
+| C     |         102 |
+
+Construct a bar chart with a zero
+baseline and a second bar chart with
+a restricted vertical viewing range.
+
+Compare the visual impressions
+communicated by the two figures.
+
+Construct a point-based representation
+that emphasizes the numerical differences.
+
+Discuss the circumstances under which
+a restricted axis may be appropriate
+and the circumstances under which it
+may produce a misleading interpretation.
+
+#### Exercise 1.17: Scientific consistency
+
+Consider the following illustrative
+scientific results.
+
+| Parameter | Estimate | Lower limit | Upper limit |
+|-----------|---------:|------------:|------------:|
+| A         |      1.5 |         0.8 |         2.2 |
+| B         |     -0.7 |        -1.1 |        -0.3 |
+| C         |      2.1 |         1.4 |         2.8 |
+
+Treat these values as synthetic estimates
+and nominal confidence limits supplied
+for the purpose of graphical illustration.
+
+Construct a graphical representation
+of the estimates and intervals.
+
+Construct a second representation with
+a different orientation, color, and
+point shape.
+
+Verify manually that the scientific
+quantities remain unchanged.
+
+Next, deliberately modify the estimate
+and interval endpoints associated with
+parameter B.
+
+Construct a third graphical representation
+using the altered results.
+
+Explain the difference between:
+
+a. Fidelity to the original scientific quantities.
+
+b. Fidelity to the deliberately altered quantities.
+
+c. Scientific consistency between representations. Explain why fidelity to the altered table does not make those values estimates from the original analysis.
+
+This exercise introduces the conceptual
+motivation for the scientific auditing
+and comparison interfaces that will
+be studied in Chapter 5.
+
+### Integrated assignment: a reproducible scientific figure
+
+Select one of the following datasets
+distributed with R:
+
+- `iris`.
+- `mtcars`.
+- `faithful`.
+- `airquality`.
+
+The objective is to develop a small
+scientific visualization workflow that
+incorporates the principles established
+throughout this chapter.
+
+Your submission should contain the
+following components.
+
+#### Component 1: Scientific question
+
+State a clear question that can be
+investigated using the selected dataset.
+
+Identify the relevant observations,
+variables, and scientific quantities.
+
+Distinguish descriptive, associational,
+predictive, and causal questions where
+appropriate.
+
+#### Component 2: Data preparation
+
+Describe the source of the data.
+
+Identify relevant measurement units,
+missing observations, and any
+transformations or exclusions.
+
+Document all data preparation
+operations using R code.
+
+#### Component 3: Exploratory visualization
+
+Construct at least two exploratory
+figures.
+
+Explain what each figure reveals
+about the data and how it contributes
+to the scientific question.
+
+#### Component 4: Statistical representation
+
+Calculate a meaningful statistical
+summary or fit an appropriate
+statistical model.
+
+Identify the scientific quantities
+obtained from the analysis.
+
+Represent those quantities graphically
+and communicate relevant uncertainty.
+
+State the assumptions and limitations
+associated with the analysis.
+
+#### Component 5: Alternative visual presentations
+
+Construct two alternative presentations
+of the same selected scientific
+quantities.
+
+Apply different ScientiVis themes
+or other justified presentation
+specifications.
+
+Explain which scientific quantities
+and interpretations are intended
+to remain invariant.
+
+Discuss which presentation is more
+appropriate for a research article
+and which is more appropriate for
+an oral presentation.
+
+#### Component 6: Reproducibility
+
+Provide the complete R code required
+to reconstruct the analytical results
+and graphical representations.
+
+Record the software versions and
+random-number seed, where relevant.
+
+Retain the numerical quantities
+underlying the final scientific
+figures.
+
+Export at least one figure in both
+PDF and PNG formats.
+
+Document its physical dimensions,
+background settings, and raster
+resolution where applicable.
+
+#### Component 7: Scientific interpretation
+
+Provide a concise interpretation of
+the principal findings.
+
+Distinguish observations supported
+by the graphical representation from
+conclusions requiring additional
+statistical or scientific justification.
+
+Discuss the limitations of the
+analysis and graphical workflow.
+
+### Assignment evaluation criteria
+
+The assignment may be assessed according
+to the following criteria.
+
+| Criterion | Weight |
+|-----------|-------:|
+| Clarity of the scientific question | 10% |
+| Transparency of data preparation | 10% |
+| Appropriateness of graphical encodings | 15% |
+| Statistical interpretation and uncertainty | 20% |
+| Scientific fidelity and consistency | 20% |
+| Visual quality and communication | 10% |
+| Computational reproducibility | 15% |
+| Total | 100% |
+
+An attractive graphical presentation
+should not compensate for incorrect
+scientific interpretation or
+inappropriate statistical analysis.
+
+Similarly, technically correct numerical
+results should be accompanied by
+graphical representations that
+communicate those results clearly
+and responsibly.
+
+### Looking ahead
+
+This chapter has introduced the
+scientific and conceptual foundations
+of the visualization framework used
+throughout this text.
+
+The next chapter introduces the practical
+use of ScientiVis within the R and
+ggplot2 ecosystem.
+
+Readers will learn how to configure
+their working environment, construct
+ordinary ggplot2 figures, apply ScientiVis
+styling, and begin working with the
+package's supported visualization
+interfaces.
+
+The objective is to develop practical
+graphical competence while retaining
+the principles of scientific clarity,
+fidelity, and reproducibility established
+in this chapter.
+

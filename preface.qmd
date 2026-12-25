@@ -1,0 +1,13 @@
+# Preface {.unnumbered}
+
+A useful scientific figure makes its quantities and assumptions inspectable. This book follows a figure from the original observations or statistical estimates to its visual presentation, verification and final export.
+
+The first two chapters introduce scientific visualization and the practical R workflow. Chapter 3 develops visual identity through themes, palettes, typography and contrast. Chapter 4 applies structured results to estimation, prediction, tests, simulation and computation. Chapter 5 explains which declared quantities and graphical bindings an audit can verify. Chapter 6 prepares and inspects graphics at their intended publication size.
+
+Readers can work through the examples in order or revisit a chapter as a reference. Keep the input data, analysis, declared scientific result and plotted artifact together. The exercises ask you to explain which conclusions follow from the data and which require stronger assumptions.
+
+**Julius Olaifa**
+
+ScientiVis is independently authored by Julius Olaifa and has no university affiliation, sponsorship or endorsement.
+
+The [publication rights and example-code terms](COPYRIGHT.md) explain how to use the book and its original code.

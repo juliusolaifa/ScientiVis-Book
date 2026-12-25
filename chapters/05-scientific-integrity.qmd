@@ -1,0 +1,4688 @@
+# Scientific Integrity
+
+## Foundations of scientific integrity
+
+Scientific visualization involves more than
+constructing attractive and readable graphics.
+
+A scientific figure should faithfully represent
+the quantities, relationships, uncertainty,
+and interpretations established by the
+underlying analysis.
+
+Scientific integrity in visualization concerns
+the preservation of this information throughout
+the graphical workflow.
+
+### Scientific content and graphical appearance
+
+Consider a scientific result represented by
+
+$$
+R=(K,V,M),
+$$
+
+where:
+
+- $K$ contains the statistical record identities.
+- $V$ contains the numerical quantities.
+- $M$ contains their scientific declarations.
+
+A graphical representation of this result can
+be expressed conceptually as
+
+$$
+G=\mathcal{V}(R;D),
+$$
+
+where $\mathcal{V}$ denotes a representation
+procedure and $D$ denotes the graphical
+design specification.
+
+Different design specifications may produce
+different figures from the same scientific
+result:
+
+$$
+G_1=\mathcal{V}(R;D_1),
+\qquad
+G_2=\mathcal{V}(R;D_2).
+$$
+
+The resulting figures need not be visually
+identical to preserve the same scientific
+content.
+
+This distinction motivates the separation
+between scientific results and graphical
+representations in ScientiVis.
+
+### A common statistical example
+
+We consider three hypothetical regression
+coefficients and their nominal 95% confidence
+intervals.
+
+```{r}
+library(ggplot2)
+library(scientivis)
+
+integrity_estimates <- data.frame(
+  term = c("Treatment A", "Treatment B", "Treatment C"),
+  estimate = c(0.8, 1.4, -0.3),
+  lower = c(0.2, 0.6, -0.9),
+  upper = c(1.4, 2.2, 0.3)
+)
+
+knitr::kable(integrity_estimates)
+```
+
+These values are hypothetical teaching
+quantities rather than results from an
+actual fitted statistical model.
+
+We organize them into a structured
+scientific result.
+
+```{r}
+integrity_result <- estimation_result(
+  data = integrity_estimates,
+  key = "term",
+  estimate = "estimate",
+  lower = "lower",
+  upper = "upper",
+  target = "Treatment regression coefficients",
+  uncertainty = "confidence_interval",
+  level = 0.95,
+  unit = "Response units",
+  context = "Hypothetical treatment comparisons",
+  method = "Illustrative regression analysis",
+  interval_method = "Illustrative confidence intervals",
+  scope = "pointwise",
+  provenance = "Hypothetical teaching example"
+)
+```
+
+The result contains the numerical estimates,
+interval endpoints, statistical identities,
+and uncertainty declarations.
+
+### Different appearances, common scientific content
+
+We construct two representations of the same
+scientific result.
+
+```{r}
+integrity_forest <- scientific_plot(
+  integrity_result,
+  geometry = "forest"
+)
+
+integrity_interval <- scientific_plot(
+  integrity_result,
+  geometry = "point_interval"
+)
+```
+
+```{r}
+#| label: fig-integrity-common-content
+#| fig-cap: "Two graphical representations constructed from the same declared scientific result."
+#| fig-subcap:
+#|   - "Forest representation."
+#|   - "Point-interval representation."
+#| fig-alt:
+#|   - "Three treatment coefficient estimates with horizontal confidence intervals."
+#|   - "The same three treatment coefficient estimates with vertical confidence intervals."
+#| layout-ncol: 2
+#| fig-width: 6.5
+#| fig-height: 5.5
+
+as_ggplot(integrity_forest) +
+  theme_scientivis("compact")
+
+as_ggplot(integrity_interval) +
+  theme_scientivis("compact")
+```
+
+The two figures differ in graphical
+orientation but are constructed from the
+same scientific result.
+
+We verify this relationship directly.
+
+```{r}
+identical(
+  integrity_forest$result,
+  integrity_interval$result
+)
+```
+
+This assertion establishes that the
+two structured figure objects contain
+identical scientific result objects.
+
+It does not independently establish
+that every aspect of their rendered
+representations is correct.
+
+Representation auditing will be
+introduced later in this chapter.
+
+### When scientific content changes
+
+Suppose the first coefficient and its
+interval endpoints are increased by 0.4.
+
+```{r}
+altered_estimates <- integrity_estimates
+
+altered_estimates[
+  1,
+  c("estimate", "lower", "upper")
+] <- altered_estimates[
+  1,
+  c("estimate", "lower", "upper")
+] + 0.4
+
+knitr::kable(altered_estimates)
+```
+
+Although the altered quantities may be
+displayed using the same graphical
+geometry and theme, the numerical
+scientific content has changed.
+
+Such a change may be legitimate if
+supported by a revised statistical
+analysis.
+
+It should not occur unintentionally
+during graphical construction.
+
+### Numerical and interpretational integrity
+
+Scientific content can change without
+changing its numerical coordinates.
+
+For example, consider an interval
+
+$$
+[0.2,1.4].
+$$
+
+This interval could represent a confidence
+interval, prediction interval, credible
+interval, or descriptive range.
+
+Its numerical endpoints alone do not
+establish its scientific meaning.
+
+Consequently, preserving scientific
+content requires attention to both
+numerical values and their associated
+declarations.
+
+| Modification | Potential scientific consequence |
+|--------------|----------------------------------|
+| Changing a font | Appearance only. |
+| Changing a graphical orientation | Representation only, if the mapping is preserved. |
+| Changing an estimate | Numerical content changes. |
+| Changing an interval endpoint | Uncertainty representation changes. |
+| Changing a confidence level | Inferential declaration changes. |
+| Changing a measurement unit | Scientific interpretation may change. |
+| Removing a statistical record | Represented scientific content changes. |
+
+The consequences of a modification depend
+on its relationship to the intended
+scientific result.
+
+### Levels of scientific verification
+
+Scientific verification involves several
+distinct questions.
+
+| Verification level | Principal question |
+|--------------------|-------------------|
+| Statistical analysis | Were the scientific quantities calculated appropriately? |
+| Result integrity | Is the supplied scientific result consistent with its declared requirements? |
+| Representation integrity | Does the supported graphical representation preserve the declared result? |
+| Semantic comparison | Do two results or figures preserve the same declared scientific content? |
+| Presentation quality | Is the resulting figure readable and suitable for its intended destination? |
+
+These levels are related but not
+interchangeable.
+
+A structurally valid result can contain
+incorrect statistical estimates.
+
+A faithful graphical representation can
+communicate an incorrectly specified
+statistical model.
+
+Similarly, a scientifically faithful
+figure may have poor visual quality.
+
+### The ScientiVis approach
+
+ScientiVis checks supported declarations and graphical bindings. This chapter follows those checks from the result to the figure, then to the presentation and composition.
+
+## Scientific content contracts
+
+A scientific result contains numerical
+quantities and declarations concerning
+their scientific interpretation.
+
+A content contract identifies the requirements
+against which the declared scientific content
+is examined.
+
+In ScientiVis, contracts are associated with
+specific scientific result domains.
+
+### The concept of a scientific contract
+
+A contract identifies the fixed checks for a scientific domain. Estimation checks include interval declarations and endpoints. Simulation checks include the declared rate denominator and its arithmetic.
+
+### Constructing a semantic contract
+
+The `semantic_contract()` interface constructs
+a contract associated with a supported
+scientific domain.
+
+```{r}
+integrity_contract <- semantic_contract(
+  domain = "estimation"
+)
+
+integrity_contract
+```
+
+The contract contains three fields:
+
+| Field | Meaning |
+|-------|---------|
+| `id` | Contract identifier. |
+| `version` | Contract version. |
+| `domain` | Associated scientific result domain. |
+
+```{r}
+integrity_contract$id
+integrity_contract$version
+integrity_contract$domain
+
+class(integrity_contract)
+```
+
+The resulting object has class `cp_contract`.
+
+The contract identifies the applicable
+requirements implemented within ScientiVis.
+It does not contain a user-editable list
+of verification functions.
+
+### Domain-specific contracts
+
+Different scientific domains require
+different verification procedures.
+
+```{r}
+estimation_content <- semantic_contract(
+  "estimation"
+)
+
+simulation_content <- semantic_contract(
+  "simulation"
+)
+
+hypothesis_content <- semantic_contract(
+  "hypothesis"
+)
+
+prediction_content <- semantic_contract(
+  "prediction"
+)
+```
+
+We examine their identifiers.
+
+```{r}
+contract_examples <- list(
+  estimation_content,
+  simulation_content,
+  hypothesis_content,
+  prediction_content
+)
+
+contract_table <- do.call(
+  rbind,
+  lapply(contract_examples, function(x) {
+    data.frame(
+      identifier = x$id,
+      domain = x$domain,
+      version = x$version
+    )
+  })
+)
+
+knitr::kable(contract_table)
+```
+
+The contract domain determines which
+scientific content requirements are
+applicable.
+
+Some representative requirements are
+summarized below.
+
+| Domain | Selected verification requirements |
+|--------|------------------------------------|
+| Estimation | Availability of estimates, interval endpoints, and uncertainty declarations. |
+| Simulation | Consistency of reported rates with declared counts and denominators. |
+| Hypothesis | Availability of test information and the derived decision rule. |
+| Continuous simulation | Replication accounting, estimate availability, and sampling declarations. |
+| Prediction | Domain-specific prediction records and declarations. |
+| Model comparison | Availability of likelihood information and comparability declarations. |
+| Computation | Availability of computational measurements and reference declarations. |
+
+These are selected implemented requirements,
+not exhaustive statistical validity conditions.
+
+### Contract versions
+
+The current auditing implementation supports
+version `"1.0"`.
+
+```{r}
+contract_v1 <- semantic_contract(
+  domain = "estimation",
+  version = "1.0"
+)
+
+identical(
+  integrity_contract,
+  contract_v1
+)
+```
+
+Version identifiers provide a mechanism for
+distinguishing contract specifications.
+
+Constructing a contract object with another
+version identifier does not establish that
+the corresponding auditing requirements
+have been implemented.
+
+```{r}
+unsupported_contract <- semantic_contract(
+  domain = "estimation",
+  version = "2.0"
+)
+
+unsupported_contract
+```
+
+The object can be constructed, but the
+current result-auditing implementation does
+not support its version.
+
+### Associating a contract with a figure
+
+A scientific figure can be constructed
+using an explicitly supplied contract.
+
+```{r}
+contract_forest <- scientific_plot(
+  result = integrity_result,
+  geometry = "forest",
+  contract = integrity_contract
+)
+
+identical(
+  contract_forest$contract,
+  integrity_contract
+)
+```
+
+When no explicit contract is supplied,
+the appropriate default contract is
+associated with the result domain.
+
+```{r}
+default_contract_forest <- scientific_plot(
+  result = integrity_result,
+  geometry = "forest"
+)
+
+identical(
+  default_contract_forest$contract,
+  contract_forest$contract
+)
+```
+
+The contract is retained separately from
+the graphical geometry.
+
+This separation permits different supported
+representations to reference the same
+scientific content requirements.
+
+### Three-valued verification
+
+Scientific verification does not always
+produce a definitive positive or negative
+conclusion.
+
+Required information may be unavailable,
+or a requested verification procedure
+may not be supported.
+
+ScientiVis distinguishes three
+verification statuses.
+
+| Status | Interpretation |
+|--------|----------------|
+| `PASS` | The implemented requirement is satisfied. |
+| `FAIL` | A violation of the implemented requirement is detected. |
+| `UNVERIFIED` | The requirement cannot be established within the available information or supported scope. |
+
+The distinction between failure and
+unverified status is scientifically
+important.
+
+An unavailable confidence interval is
+not necessarily an incorrect confidence
+interval.
+
+Similarly, an unsupported contract version
+does not establish that the scientific
+result itself is incorrect.
+
+### Combining verification requirements
+
+Suppose a contract contains $m$ individual
+verification requirements with statuses
+
+$$
+s_1,\ldots,s_m
+\in
+\{P,F,U\},
+$$
+
+where $P$, $F$, and $U$ denote pass,
+fail, and unverified, respectively.
+
+For conjunctive verification, the aggregate
+status is
+
+$$
+A(s_1,\ldots,s_m)
+=
+\begin{cases}
+F, & \text{if any }s_i=F,\\
+P, & \text{if every }s_i=P,\\
+U, & \text{otherwise}.
+\end{cases}
+$$
+
+Thus, a detected failure determines a
+failed aggregate audit.
+
+In the absence of detected failures,
+unverified requirements prevent an
+unqualified pass.
+
+The following examples illustrate the
+aggregation rule.
+
+| Requirement 1 | Requirement 2 | Aggregate status |
+|---------------|---------------|------------------|
+| PASS | PASS | PASS |
+| PASS | UNVERIFIED | UNVERIFIED |
+| UNVERIFIED | UNVERIFIED | UNVERIFIED |
+| PASS | FAIL | FAIL |
+| UNVERIFIED | FAIL | FAIL |
+| FAIL | FAIL | FAIL |
+
+This is a logical aggregation rule,
+not a statistical testing procedure.
+
+The audit status is not a probability,
+confidence level, or numerical measure
+of scientific accuracy.
+
+### Fixed requirements and their limitations
+
+Version 1.0 uses package-defined checks. It has no user predicate interface. Scientific assumptions and final output require their own verification.
+
+## Auditing scientific results
+
+A content audit evaluates a structured
+scientific result against the implemented
+requirements of its associated contract.
+
+The `audit_result()` interface performs
+this verification independently of
+graphical construction.
+
+### Performing a content audit
+
+We begin with the hypothetical estimation
+result introduced in Section 5.1.
+
+```{r}
+integrity_audit <- audit_result(
+  result = integrity_result,
+  contract = integrity_contract
+)
+
+integrity_audit
+```
+
+The audit object has class `cp_audit`
+and contains five principal fields.
+
+| Field | Meaning |
+|-------|---------|
+| `scope` | Scope of the verification. |
+| `status` | Aggregate verification status. |
+| `contract` | Associated scientific contract. |
+| `checks` | Individual verification outcomes. |
+| `limitations` | Declared verification limitations. |
+
+```{r}
+integrity_audit$status
+
+knitr::kable(
+  integrity_audit$checks
+)
+```
+
+The individual checks provide more
+information than the aggregate status
+alone.
+
+For an estimation result, the implemented
+content audit examines the availability
+of scientific metadata, uncertainty
+declarations, estimates, and interval
+endpoints.
+
+```{r}
+stopifnot(
+  identical(integrity_audit$status, "PASS")
+)
+```
+
+A successful audit establishes satisfaction
+of the implemented requirements.
+
+It does not establish that the hypothetical
+estimates were obtained from a correctly
+specified statistical model.
+
+### Unavailable scientific information
+
+Suppose one confidence interval endpoint
+is unavailable.
+
+```{r}
+incomplete_estimates <- integrity_estimates
+
+incomplete_estimates$upper[2] <- NA_real_
+
+incomplete_integrity_result <- estimation_result(
+  data = incomplete_estimates,
+  key = "term",
+  estimate = "estimate",
+  lower = "lower",
+  upper = "upper",
+  target = "Treatment regression coefficients",
+  uncertainty = "confidence_interval",
+  level = 0.95,
+  unit = "Response units",
+  context = "Hypothetical treatment comparisons",
+  method = "Illustrative regression analysis",
+  interval_method = "Illustrative confidence intervals",
+  scope = "pointwise",
+  provenance = "Illustrative unavailable endpoint"
+)
+```
+
+The constructor retains the unavailable
+endpoint explicitly.
+
+We examine the corresponding audit.
+
+```{r}
+incomplete_integrity_audit <- audit_result(
+  incomplete_integrity_result
+)
+
+incomplete_integrity_audit$status
+
+subset(
+  incomplete_integrity_audit$checks,
+  status != "PASS"
+)
+```
+
+```{r}
+stopifnot(
+  identical(
+    incomplete_integrity_audit$status,
+    "UNVERIFIED"
+  )
+)
+```
+
+The unavailable endpoint does not
+establish that the underlying interval
+is incorrect.
+
+However, the corresponding requirement
+cannot be verified.
+
+### Structural validation and content auditing
+
+Certain violations are detected during
+result construction.
+
+For example, an interval with its
+lower endpoint greater than its upper
+endpoint violates a structural
+requirement.
+
+```{r}
+invalid_estimates <- integrity_estimates
+
+invalid_estimates$lower[1] <- 2
+
+tryCatch(
+  estimation_result(
+    data = invalid_estimates,
+    key = "term",
+    estimate = "estimate",
+    lower = "lower",
+    upper = "upper",
+    target = "Treatment regression coefficients",
+    uncertainty = "confidence_interval",
+    level = 0.95
+  ),
+  error = function(e) {
+    conditionMessage(e)
+  }
+)
+```
+
+The invalid result is rejected by the
+constructor.
+
+Consequently, constructor rejection
+should be distinguished from a failed
+audit of a structurally admissible
+result.
+
+### Detecting inconsistent simulation rates
+
+Simulation results provide a useful
+example of a numerical content
+requirement.
+
+Suppose a simulation study contains
+$N$ eligible replications, $M$ observed
+outcomes, and $R$ observed events.
+
+For the observed-denominator convention,
+
+$$
+\widehat{\pi}=\frac{R}{M},
+\qquad M>0.
+$$
+
+The supplied rate must agree with
+the quotient implied by the declared
+counts and denominator.
+
+Consider the following hypothetical
+simulation records.
+
+```{r}
+integrity_simulation_data <- data.frame(
+  method = c("Method A", "Method B"),
+  eligible = c(1000, 1000),
+  observed = c(1000, 800),
+  events = c(750, 600)
+)
+
+integrity_simulation_data$rate <-
+  integrity_simulation_data$events /
+  integrity_simulation_data$observed
+
+knitr::kable(
+  integrity_simulation_data
+)
+```
+
+We construct and audit the corresponding
+simulation result.
+
+```{r}
+integrity_simulation <- simulation_result(
+  data = integrity_simulation_data,
+  key = "method",
+  eligible = "eligible",
+  observed = "observed",
+  events = "events",
+  rate = "rate",
+  denominator = "observed",
+  target = "Empirical event probability",
+  context = "Hypothetical simulation study",
+  method = "Illustrative simulation procedure"
+)
+
+simulation_content_audit <- audit_result(
+  integrity_simulation
+)
+
+simulation_content_audit
+```
+
+Both observed-denominator rates equal
+0.75.
+
+We now introduce a deliberate numerical
+inconsistency by changing one reported
+rate without changing its underlying
+counts.
+
+```{r}
+inconsistent_simulation_data <-
+  integrity_simulation_data
+
+inconsistent_simulation_data$rate[2] <- 0.85
+
+inconsistent_simulation <- simulation_result(
+  data = inconsistent_simulation_data,
+  key = "method",
+  eligible = "eligible",
+  observed = "observed",
+  events = "events",
+  rate = "rate",
+  denominator = "observed",
+  target = "Empirical event probability",
+  context = "Hypothetical simulation study",
+  method = "Illustrative simulation procedure"
+)
+
+inconsistent_simulation_audit <- audit_result(
+  inconsistent_simulation
+)
+
+inconsistent_simulation_audit
+```
+
+The supplied rate remains within the
+probability domain, but it disagrees
+with the declared event arithmetic.
+
+```{r}
+stopifnot(
+  identical(
+    simulation_content_audit$status,
+    "PASS"
+  ),
+  identical(
+    inconsistent_simulation_audit$status,
+    "FAIL"
+  )
+)
+```
+
+The failed check identifies the rate
+arithmetic inconsistency.
+
+```{r}
+subset(
+  inconsistent_simulation_audit$checks,
+  status == "FAIL"
+)
+```
+
+This example demonstrates a numerical
+content audit rather than merely a
+check for unavailable information.
+
+### Visualizing a detected inconsistency
+
+The reported rate and the rate implied
+by the underlying counts can be
+examined graphically.
+
+```{r}
+rate_verification_data <- data.frame(
+  method = inconsistent_simulation_data$method,
+  reported = inconsistent_simulation_data$rate,
+  implied = with(
+    inconsistent_simulation_data,
+    events / observed
+  )
+)
+
+rate_verification_data$discrepancy <-
+  rate_verification_data$reported -
+  rate_verification_data$implied
+
+knitr::kable(
+  rate_verification_data,
+  digits = 3
+)
+```
+
+```{r}
+#| label: fig-integrity-rate-discrepancy
+#| fig-cap: "Negative teaching control. Reported simulation rates are compared with rates calculated from the declared event counts and observed denominators."
+#| fig-alt: "Method A has coincident reported and implied rates of 0.75. Method B has a reported rate of 0.85 and an implied rate of 0.75."
+#| fig-width: 7
+#| fig-height: 4.5
+
+ggplot(
+  rate_verification_data,
+  aes(y = method)
+) +
+  geom_segment(
+    aes(
+      x = implied,
+      xend = reported,
+      yend = method
+    ),
+    colour = "grey50",
+    linewidth = 1
+  ) +
+  geom_point(
+    aes(
+      x = implied,
+      colour = "Implied rate",
+      shape = "Implied rate"
+    ),
+    size = 3.5
+  ) +
+  geom_point(
+    aes(
+      x = reported,
+      colour = "Reported rate",
+      shape = "Reported rate"
+    ),
+    size = 3
+  ) +
+  scale_colour_scientivis(
+    palette = "extended",
+    keys = c("Implied rate", "Reported rate"),
+    name = NULL
+  ) +
+  scale_shape_manual(
+    values = c(
+      "Implied rate" = 1,
+      "Reported rate" = 4
+    ),
+    name = NULL
+  ) +
+  scale_x_continuous(
+    limits = c(0, 1)
+  ) +
+  labs(
+    x = "Event probability",
+    y = NULL
+  ) +
+  theme_scientivis("compact")
+```
+
+This diagnostic figure is constructed
+directly from the source records.
+
+It illustrates the inconsistency rather
+than presenting the failed structured
+result as a verified scientific figure.
+
+### Undefined rates and unavailable rates
+
+A zero denominator requires special
+attention.
+
+When no outcomes are available, the
+observed-denominator event rate is
+undefined.
+
+Consider two simulation configurations.
+
+```{r}
+undefined_rate_data <- data.frame(
+  method = c("No observed outcomes", "Unknown rate"),
+  eligible = c(100, 100),
+  observed = c(0, 80),
+  events = c(0, 40),
+  rate = c(NA_real_, NA_real_)
+)
+```
+
+Although both reported rates are
+unavailable, their meanings differ.
+
+The first rate is mathematically
+undefined because its denominator
+is zero.
+
+The second rate has a positive
+denominator and could be calculated
+from the supplied counts, but its
+reported value is unavailable.
+
+We audit each configuration separately.
+
+```{r}
+audit_rate_row <- function(i) {
+  result <- simulation_result(
+    data = undefined_rate_data[i, , drop = FALSE],
+    key = "method",
+    eligible = "eligible",
+    observed = "observed",
+    events = "events",
+    rate = "rate",
+    denominator = "observed",
+    target = "Empirical event probability",
+    context = "Illustrative denominator example",
+    method = "Hypothetical simulation"
+  )
+
+  audit_result(result)
+}
+
+undefined_rate_audit <- audit_rate_row(1)
+
+unknown_rate_audit <- audit_rate_row(2)
+
+data.frame(
+  configuration = undefined_rate_data$method,
+  status = c(
+    undefined_rate_audit$status,
+    unknown_rate_audit$status
+  )
+)
+```
+
+```{r}
+stopifnot(
+  identical(undefined_rate_audit$status, "PASS"),
+  identical(unknown_rate_audit$status, "UNVERIFIED")
+)
+```
+
+The undefined rate satisfies the
+implemented rate-arithmetic convention.
+
+This does not mean that an event
+probability has been estimated.
+
+The unavailable rate with a positive
+denominator remains unverified.
+
+### Exact stored numerical comparisons
+
+The simulation rate audit compares
+reported values with the quotient
+calculated from the stored counts.
+
+The current implementation uses exact
+stored floating-point comparisons
+rather than an arbitrary numerical
+tolerance.
+
+Consequently, a rounded reported rate
+may fail even when it is close to the
+implied quotient.
+
+```{r}
+rounded_rate_data <- data.frame(
+  method = "Rounded example",
+  eligible = 3,
+  observed = 3,
+  events = 1,
+  rate = 0.333
+)
+
+rounded_rate_result <- simulation_result(
+  data = rounded_rate_data,
+  key = "method",
+  eligible = "eligible",
+  observed = "observed",
+  events = "events",
+  rate = "rate",
+  denominator = "observed",
+  target = "Empirical event probability",
+  context = "Illustrative rounding example",
+  method = "Hypothetical simulation"
+)
+
+audit_result(rounded_rate_result)$status
+```
+
+The appropriate approach is to retain
+the calculated quotient in the structured
+scientific result and apply rounding
+only when displaying the numerical
+quantity.
+
+When possible, `simulation_from_counts()`
+can calculate the corresponding rate
+directly from its source counts.
+
+### Unsupported verification requests
+
+A contract may exist as an object
+without being supported by the current
+auditing implementation.
+
+```{r}
+unsupported_audit <- audit_result(
+  result = integrity_result,
+  contract = semantic_contract(
+    "estimation",
+    version = "2.0"
+  )
+)
+
+unsupported_audit
+```
+
+```{r}
+stopifnot(
+  identical(
+    unsupported_audit$status,
+    "UNVERIFIED"
+  )
+)
+```
+
+An unsupported contract version does
+not establish a scientific violation.
+
+It identifies a limitation of the
+requested verification.
+
+### Interpreting a content audit
+
+The examples illustrate three different
+audit outcomes.
+
+```{r}
+content_audit_summary <- data.frame(
+  example = c(
+    "Complete estimation result",
+    "Unavailable interval endpoint",
+    "Consistent simulation rates",
+    "Inconsistent simulation rate",
+    "Undefined zero-denominator rate",
+    "Unknown positive-denominator rate",
+    "Unsupported contract version"
+  ),
+  status = c(
+    integrity_audit$status,
+    incomplete_integrity_audit$status,
+    simulation_content_audit$status,
+    inconsistent_simulation_audit$status,
+    undefined_rate_audit$status,
+    unknown_rate_audit$status,
+    unsupported_audit$status
+  )
+)
+
+knitr::kable(content_audit_summary)
+```
+
+The aggregate status should always be
+interpreted together with the individual
+checks and declared limitations.
+
+```{r}
+integrity_audit$limitations
+```
+
+A successful content audit does not
+establish statistical validity or
+graphical correctness.
+
+It establishes satisfaction of the
+implemented content requirements
+within the declared verification scope.
+
+The next section examines how two
+structured scientific results can be
+compared for scientific equivalence.
+
+
+## Scientific equivalence of results
+
+Two scientific results may differ in their
+storage organization while preserving the
+same scientific content.
+
+Conversely, two results may appear numerically
+similar while representing different scientific
+quantities or interpretations.
+
+ScientiVis provides `compare_results()` for
+examining agreement between structured results
+under a common supported content contract.
+
+### Scientific content equivalence
+
+Content comparison aligns supported records by statistical identity and compares their declarations and stored values. An incomplete comparison can remain unverified even when both inputs are the same object.
+
+### Comparing identical results
+
+We begin with the estimation result
+introduced in Section 5.1.
+
+```{r}
+identical_result_comparison <- compare_results(
+  result_a = integrity_result,
+  result_b = integrity_result,
+  contract = integrity_contract
+)
+
+identical_result_comparison$status
+```
+
+```{r}
+stopifnot(
+  identical(
+    identical_result_comparison$status,
+    "PASS"
+  )
+)
+```
+
+The comparison examines the content
+requirements of both results and the
+agreement between their corresponding
+scientific fields.
+
+### Invariance to record ordering
+
+The physical order of statistical records
+does not necessarily constitute scientific
+content.
+
+Consider a reordered version of the
+original estimation table.
+
+```{r}
+reordered_estimates <- integrity_estimates[
+  c(3, 1, 2),
+  ,
+  drop = FALSE
+]
+
+knitr::kable(reordered_estimates)
+```
+
+We construct a helper function that
+preserves the original scientific
+declarations.
+
+```{r}
+make_integrity_result <- function(
+    data,
+    uncertainty = "confidence_interval",
+    level = 0.95,
+    unit = "Response units",
+    provenance = "Hypothetical teaching example") {
+
+  estimation_result(
+    data = data,
+    key = "term",
+    estimate = "estimate",
+    lower = "lower",
+    upper = "upper",
+    target = "Treatment regression coefficients",
+    uncertainty = uncertainty,
+    level = level,
+    unit = unit,
+    context = "Hypothetical treatment comparisons",
+    method = "Illustrative regression analysis",
+    interval_method = "Illustrative confidence intervals",
+    scope = "pointwise",
+    provenance = provenance
+  )
+}
+```
+
+```{r}
+reordered_integrity_result <-
+  make_integrity_result(
+    reordered_estimates
+  )
+
+identical(
+  integrity_result,
+  reordered_integrity_result
+)
+
+reordered_comparison <- compare_results(
+  integrity_result,
+  reordered_integrity_result
+)
+
+reordered_comparison$status
+```
+
+```{r}
+stopifnot(
+  identical(
+    reordered_comparison$status,
+    "PASS"
+  )
+)
+```
+
+The scientific records are matched
+through their declared identities,
+rather than their physical row positions.
+
+### Canonicalization
+
+The current implementation uses an
+internal canonicalization procedure
+before comparing scientific results.
+
+Conceptually, let $\mathcal{K}(R)$
+denote the canonical representation
+of a result.
+
+The procedure normalizes the ordering
+of key fields and statistical records.
+
+Consequently, a permutation $\pi$
+of the original rows does not change
+the canonical representation:
+
+$$
+\mathcal{K}(R)
+=
+\mathcal{K}(\pi R).
+$$
+
+The supplied scientific values are
+not recalculated or rounded during
+canonicalization.
+
+This property applies to the physical
+ordering of keyed records. It should
+not be confused with an explicitly
+declared scientific or graphical
+ordering.
+
+### Detecting changed numerical quantities
+
+We previously constructed a modified
+estimation table in which the first
+coefficient and its interval endpoints
+were increased by 0.4.
+
+```{r}
+altered_integrity_result <-
+  make_integrity_result(
+    altered_estimates
+  )
+
+audit_result(
+  altered_integrity_result
+)$status
+```
+
+The altered result satisfies the
+implemented individual content
+requirements.
+
+However, it does not preserve the
+numerical content of the original
+result.
+
+```{r}
+altered_result_comparison <- compare_results(
+  integrity_result,
+  altered_integrity_result
+)
+
+subset(
+  altered_result_comparison$checks,
+  status != "PASS"
+)
+```
+
+```{r}
+stopifnot(
+  identical(
+    audit_result(altered_integrity_result)$status,
+    "PASS"
+  ),
+  identical(
+    altered_result_comparison$status,
+    "FAIL"
+  )
+)
+```
+
+The two individual results are admissible
+under the implemented content requirements,
+but their comparison detects differences
+in estimates and interval endpoints.
+
+An individual audit and a comparison audit
+therefore answer different questions.
+
+### Visualizing changed scientific content
+
+```{r}
+altered_integrity_forest <- scientific_plot(
+  altered_integrity_result,
+  geometry = "forest"
+)
+```
+
+```{r}
+#| label: fig-integrity-altered-estimates
+#| fig-cap: "Negative teaching control. The same design displays the reference estimates and deliberately changed estimates."
+#| fig-subcap:
+#|   - "Original estimates and intervals."
+#|   - "Modified first estimate and interval."
+#| fig-alt:
+#|   - "Forest plot displaying the original three treatment estimates."
+#|   - "Forest plot displaying the first treatment estimate and its interval shifted by 0.4."
+#| layout-ncol: 2
+#| fig-width: 5.5
+#| fig-height: 5
+
+as_ggplot(integrity_forest) +
+  theme_scientivis("compact") +
+  coord_cartesian(xlim = c(-1, 2.5))
+
+as_ggplot(altered_integrity_forest) +
+  theme_scientivis("compact") +
+  coord_cartesian(xlim = c(-1, 2.5))
+```
+
+The common numerical axis facilitates
+comparison between the two figures.
+
+Identical visual styling does not
+establish identical scientific content.
+
+### Detecting changed scientific declarations
+
+Numerical agreement is not sufficient
+when the scientific interpretations
+differ.
+
+Consider a result containing the same
+numerical coordinates but a different
+confidence level.
+
+```{r}
+different_level_result <-
+  make_integrity_result(
+    integrity_estimates,
+    level = 0.90
+  )
+
+level_comparison <- compare_results(
+  integrity_result,
+  different_level_result
+)
+
+subset(
+  level_comparison$checks,
+  status != "PASS"
+)
+```
+
+The two results contain identical
+estimates and interval endpoints,
+but different uncertainty declarations.
+
+The changed declaration is an
+intentional negative control, not
+a recalculated 90% confidence interval.
+
+Similarly, we can introduce a different
+measurement-unit declaration.
+
+```{r}
+different_unit_result <-
+  make_integrity_result(
+    integrity_estimates,
+    unit = "Standardized response units"
+  )
+
+unit_comparison <- compare_results(
+  integrity_result,
+  different_unit_result
+)
+
+subset(
+  unit_comparison$checks,
+  status != "PASS"
+)
+```
+
+```{r}
+stopifnot(
+  identical(level_comparison$status, "FAIL"),
+  identical(unit_comparison$status, "FAIL")
+)
+```
+
+The comparison detects the changed
+declarations even though the numerical
+coordinates remain unchanged.
+
+It does not independently determine
+which declaration is scientifically
+appropriate.
+
+### Detecting omitted scientific records
+
+Suppose one treatment record is removed.
+
+```{r}
+reduced_integrity_result <-
+  make_integrity_result(
+    integrity_estimates[-2, , drop = FALSE]
+  )
+
+reduced_result_comparison <- compare_results(
+  integrity_result,
+  reduced_integrity_result
+)
+
+subset(
+  reduced_result_comparison$checks,
+  status != "PASS"
+)
+```
+
+```{r}
+stopifnot(
+  identical(
+    reduced_result_comparison$status,
+    "FAIL"
+  )
+)
+```
+
+The individual reduced result can be
+structurally valid.
+
+The comparison nevertheless detects
+that the represented statistical
+record identities differ.
+
+This is particularly relevant when
+figures are assembled from filtered
+or transformed result tables.
+
+### Unavailable information
+
+Consider the incomplete estimation
+result from Section 5.3.
+
+```{r}
+incomplete_self_comparison <- compare_results(
+  incomplete_integrity_result,
+  incomplete_integrity_result
+)
+
+incomplete_self_comparison$status
+```
+
+```{r}
+stopifnot(
+  identical(
+    incomplete_self_comparison$status,
+    "UNVERIFIED"
+  )
+)
+```
+
+Even two identical incomplete result
+objects do not necessarily receive a
+successful scientific comparison.
+
+An unknown quantity cannot generally
+be established as scientifically
+equivalent merely because both
+records contain a missing value.
+
+The implementation distinguishes
+unknown quantities from selected
+jointly defined undefined states,
+such as simulation rates with zero
+denominators.
+
+Consequently, `compare_results()` is
+a three-valued verification procedure,
+rather than an unrestricted Boolean
+equality operator.
+
+### Provenance and scientific content
+
+Provenance records information concerning
+the source or construction of a result.
+
+The current content comparison does not
+include the provenance field in its
+canonical scientific content.
+
+We illustrate this by constructing a
+result with a different provenance
+description.
+
+```{r}
+alternative_provenance_result <-
+  make_integrity_result(
+    integrity_estimates,
+    provenance = "Alternative teaching record"
+  )
+
+provenance_comparison <- compare_results(
+  integrity_result,
+  alternative_provenance_result
+)
+
+provenance_comparison$status
+```
+
+```{r}
+stopifnot(
+  identical(
+    provenance_comparison$status,
+    "PASS"
+  )
+)
+```
+
+The scientific content agrees within
+the implemented comparison scope.
+
+However, the provenance declarations
+are not identical.
+
+Researchers requiring source-level
+or analytical reproducibility must
+examine provenance separately.
+
+### Exact stored numerical agreement
+
+The current implementation compares
+stored numerical values exactly.
+
+It does not use an approximate
+numerical equality tolerance.
+
+Consider a small numerical perturbation.
+
+```{r}
+perturbed_estimates <- integrity_estimates
+
+perturbed_estimates$estimate[1] <-
+  perturbed_estimates$estimate[1] + 1e-10
+
+perturbed_integrity_result <-
+  make_integrity_result(
+    perturbed_estimates
+  )
+
+perturbed_comparison <- compare_results(
+  integrity_result,
+  perturbed_integrity_result
+)
+
+perturbed_comparison$status
+```
+
+```{r}
+stopifnot(
+  identical(
+    perturbed_comparison$status,
+    "FAIL"
+  )
+)
+```
+
+This result establishes a difference
+between the stored numerical quantities.
+
+It does not establish that the
+difference is scientifically important.
+
+Approximate numerical agreement should
+be evaluated separately using a
+justified error criterion.
+
+### Summary of comparison outcomes
+
+```{r}
+result_comparison_summary <- data.frame(
+  modification = c(
+    "Identical result",
+    "Reordered records",
+    "Changed coefficient and interval",
+    "Changed confidence level",
+    "Changed measurement unit",
+    "Removed statistical record",
+    "Identical incomplete result",
+    "Changed provenance only",
+    "Small numerical perturbation"
+  ),
+  status = c(
+    identical_result_comparison$status,
+    reordered_comparison$status,
+    altered_result_comparison$status,
+    level_comparison$status,
+    unit_comparison$status,
+    reduced_result_comparison$status,
+    incomplete_self_comparison$status,
+    provenance_comparison$status,
+    perturbed_comparison$status
+  )
+)
+
+knitr::kable(result_comparison_summary)
+```
+
+Scientific content comparison should
+be interpreted according to the
+implemented contract and its
+limitations.
+
+The procedure detects specified
+differences in declared content.
+
+It does not establish scientific
+importance, validate the underlying
+analysis, or verify rendered graphical
+representations.
+
+The next section examines the auditing
+of supported scientific figures.
+
+
+## Auditing graphical representations
+
+A valid scientific result does not automatically
+establish that its graphical representation
+preserves the declared scientific content.
+
+Graphical construction introduces additional
+operations, including coordinate mappings,
+statistical layers, category encodings,
+reference lines, and labels.
+
+The `audit_plot()` interface examines these
+operations within supported ScientiVis
+templates.
+
+### From scientific quantities to graphical bindings
+
+A specification audit examines the registered bindings between the result and the built representation. Its obligations depend on the graphical template.
+
+### Performing a representation audit
+
+We reuse the forest representation constructed
+in Section 5.1.
+
+```{r}
+forest_audit <- audit_plot(
+  integrity_forest,
+  scope = "specification"
+)
+
+forest_audit$status
+
+knitr::kable(
+  forest_audit$checks
+)
+```
+
+The representation audit incorporates the
+content checks associated with the underlying
+scientific result.
+
+It also evaluates the graphical bindings
+generated by the registered template.
+
+```{r}
+stopifnot(
+  identical(forest_audit$status, "PASS")
+)
+```
+
+### Graphical verification requirements
+
+The implemented checks depend on the
+registered graphical template.
+
+Representative checks include:
+
+| Requirement | Verification objective |
+|-------------|------------------------|
+| Layer count | Agreement with the registered template. |
+| Geometry | Agreement with specified geometry classes, where registered. |
+| Numerical bindings | Agreement between built coordinates and authoritative numerical tuples. |
+| Record multiplicity | Preservation of the required number of graphical records. |
+| Panel assignment | Agreement with the supported panel structure. |
+| Labels | Agreement with declared template labels. |
+| Guide mappings | Agreement between selected identifiers, labels, and encodings. |
+| Axis limits | Agreement with explicitly registered limits, where applicable. |
+| Ordered coordinates | Preservation of required numerical knot ordering. |
+
+Not every template requires every
+verification procedure.
+
+The audit evaluates the requirements
+associated with the particular figure.
+
+### Examining built graphical coordinates
+
+The `ggplot_build()` function provides
+access to the numerical layer data
+produced during graphical construction.
+
+```{r}
+forest_ggplot <- as_ggplot(
+  integrity_forest
+)
+
+forest_built <- ggplot_build(
+  forest_ggplot
+)
+
+length(forest_built$data)
+```
+
+We examine selected numerical coordinate
+fields from each built layer.
+
+```{r}
+forest_coordinate_tables <- lapply(
+  forest_built$data,
+  function(layer) {
+    fields <- intersect(
+      c(
+        "x", "y",
+        "xmin", "xmax",
+        "ymin", "ymax",
+        "PANEL"
+      ),
+      names(layer)
+    )
+
+    layer[, fields, drop = FALSE]
+  }
+)
+
+forest_coordinate_tables
+```
+
+These coordinates represent numerical
+bindings produced by the plotting system.
+
+The internal representation audit compares
+required built-layer tuples with the
+corresponding authoritative tuples
+specified by the registered construction.
+
+The comparison preserves record
+multiplicity and uses exact stored
+numerical values.
+
+Inspecting built graphical coordinates
+is different from inspecting a rendered
+image.
+
+### Auditing alternative representations
+
+We now audit the point-interval
+representation of the same scientific
+result.
+
+```{r}
+interval_audit <- audit_plot(
+  integrity_interval
+)
+
+interval_audit$status
+
+stopifnot(
+  identical(interval_audit$status, "PASS")
+)
+```
+
+Both graphical representations satisfy
+their respective implemented requirements.
+
+```{r}
+data.frame(
+  representation = c(
+    "Forest",
+    "Point-interval"
+  ),
+  audit_status = c(
+    forest_audit$status,
+    interval_audit$status
+  )
+)
+```
+
+A successful individual representation
+audit does not, by itself, establish
+that two different figures contain
+equivalent scientific content.
+
+That question requires a separate
+semantic comparison.
+
+### Auditing a figure containing changed content
+
+Recall the modified estimation result
+introduced in Section 5.4.
+
+The modified coefficient and interval
+differ from their original values.
+
+Nevertheless, the modified result is
+structurally admissible.
+
+```{r}
+altered_forest_audit <- audit_plot(
+  altered_integrity_forest
+)
+
+altered_forest_audit$status
+
+stopifnot(
+  identical(
+    altered_forest_audit$status,
+    "PASS"
+  )
+)
+```
+
+The modified forest representation
+faithfully represents its own declared
+scientific result.
+
+The audit does not know that the
+original result was intended unless
+that result is supplied for comparison.
+
+Thus, a successful representation audit
+should not be interpreted as proof of
+agreement with an external scientific
+reference.
+
+### Failed content and graphical construction
+
+A representation audit also examines
+the underlying content requirements.
+
+We reuse the inconsistent simulation
+result from Section 5.3.
+
+```{r}
+inconsistent_simulation_figure <-
+  scientific_plot(
+    inconsistent_simulation,
+    geometry = "point"
+  )
+
+inconsistent_plot_audit <- audit_plot(
+  inconsistent_simulation_figure
+)
+
+knitr::kable(
+  subset(
+    inconsistent_plot_audit$checks,
+    status != "PASS"
+  )
+)
+```
+
+```{r}
+stopifnot(
+  identical(
+    inconsistent_plot_audit$status,
+    "FAIL"
+  )
+)
+```
+
+The underlying rate arithmetic fails
+the content requirement.
+
+Graphical binding verification is
+therefore not performed for that
+failed content.
+
+The ordinary graphical conversion also
+refuses the failed result.
+
+```{r}
+tryCatch(
+  as_ggplot(
+    inconsistent_simulation_figure
+  ),
+  error = function(e) {
+    conditionMessage(e)
+  }
+)
+```
+
+The audit makes the content failure
+explicit rather than silently treating
+the supplied inconsistent rate as a
+verified scientific quantity.
+
+### Unavailable graphical quantities
+
+Consider the incomplete estimation
+result containing an unavailable
+interval endpoint.
+
+```{r}
+incomplete_integrity_figure <-
+  scientific_plot(
+    incomplete_integrity_result,
+    geometry = "forest"
+  )
+
+incomplete_plot_audit <- audit_plot(
+  incomplete_integrity_figure
+)
+
+knitr::kable(
+  subset(
+    incomplete_plot_audit$checks,
+    status != "PASS"
+  )
+)
+```
+
+```{r}
+stopifnot(
+  identical(
+    incomplete_plot_audit$status,
+    "UNVERIFIED"
+  )
+)
+```
+
+The required interval coordinate is
+unavailable.
+
+Consequently, complete verification
+of the graphical bindings cannot
+be established.
+
+The unavailable coordinate is not
+silently replaced by an arbitrary
+numerical value.
+
+### Specification and artifact auditing
+
+The current `audit_plot()` interface
+recognizes two requested scopes:
+
+- `"specification"`
+- `"artifact"`
+
+Specification auditing examines the
+registered graphical construction and
+its supported numerical and
+interpretational bindings.
+
+Artifact auditing would require
+verification of the actual rendered
+graphical output.
+
+The current implementation does not
+provide artifact verification.
+
+```{r}
+forest_artifact_audit <- audit_plot(
+  integrity_forest,
+  scope = "artifact"
+)
+
+forest_artifact_audit$status
+
+subset(
+  forest_artifact_audit$checks,
+  status != "PASS"
+)
+```
+
+```{r}
+stopifnot(
+  identical(
+    forest_artifact_audit$status,
+    "UNVERIFIED"
+  )
+)
+```
+
+The artifact request retains the
+applicable specification checks but
+adds an unverified artifact requirement.
+
+A successful specification audit
+therefore cannot be promoted to a
+successful artifact audit.
+
+### The importance of visual inspection
+
+The following example illustrates a
+limitation of specification auditing.
+
+We construct a graphical object from
+the original forest representation
+and deliberately restrict its visible
+horizontal range.
+
+```{r}
+restricted_forest <- as_ggplot(
+  integrity_forest
+) +
+  theme_scientivis("compact") +
+  coord_cartesian(
+    xlim = c(0, 1)
+  )
+```
+
+```{r}
+#| label: fig-integrity-visibility-limitation
+#| fig-cap: "Negative teaching control. The original forest plot is paired with a deliberately cropped copy."
+#| fig-subcap:
+#|   - "Original representation."
+#|   - "Restricted visible range."
+#| fig-alt:
+#|   - "All three treatment estimates and their confidence intervals are visible."
+#|   - "The visible horizontal range is restricted to zero through one, hiding some estimates and portions of their confidence intervals."
+#| layout-ncol: 2
+#| fig-width: 5.5
+#| fig-height: 5
+
+as_ggplot(integrity_forest) +
+  theme_scientivis("compact")
+
+restricted_forest
+```
+
+The second plot does not provide a
+complete visible representation of
+the original estimates and intervals.
+
+The original structured figure object
+has not changed.
+
+```{r}
+audit_plot(integrity_forest)$status
+```
+
+This audit still examines the original
+registered figure construction.
+
+It does not examine the externally
+modified `restricted_forest` object.
+
+The public representation audit is
+not an arbitrary ggplot auditing
+interface.
+
+```{r}
+tryCatch(
+  audit_plot(restricted_forest),
+  error = function(e) {
+    conditionMessage(e)
+  }
+)
+```
+
+This example demonstrates why graphical
+visibility and final artifact inspection
+remain important.
+
+A specification audit must not be
+interpreted as certification of arbitrary
+subsequent graphical modifications.
+
+### Summary of representation audit outcomes
+
+```{r}
+representation_audit_summary <- data.frame(
+  example = c(
+    "Original forest specification",
+    "Point-interval specification",
+    "Modified scientific result",
+    "Inconsistent simulation content",
+    "Unavailable interval endpoint",
+    "Artifact verification request"
+  ),
+  status = c(
+    forest_audit$status,
+    interval_audit$status,
+    altered_forest_audit$status,
+    inconsistent_plot_audit$status,
+    incomplete_plot_audit$status,
+    forest_artifact_audit$status
+  )
+)
+
+knitr::kable(representation_audit_summary)
+```
+
+The representation audit examines
+registered scientific content and
+graphical bindings.
+
+It does not independently establish
+statistical validity, rendered
+visibility, absence of clipping,
+perceptual quality, or accessibility.
+
+The next section examines semantic
+comparison between two supported
+scientific representations.
+
+
+## Semantic equivalence of figures
+
+Different graphical representations can
+communicate the same scientific information.
+
+However, agreement in scientific content
+alone does not necessarily establish
+agreement in graphical purpose.
+
+ScientiVis provides `compare_semantics()`
+for examining scientific equivalence between
+supported graphical specifications.
+
+### Requirements for semantic equivalence
+
+Let $G_1$ and $G_2$ denote two structured
+scientific figures constructed from results
+$R_1$ and $R_2$.
+
+Conceptually, the implemented semantic
+comparison combines four requirements:
+
+$$
+\begin{aligned}
+&\text{Representation audit of }G_1,\\
+&\text{Representation audit of }G_2,\\
+&\text{Content comparison of }R_1\text{ and }R_2,\\
+&\text{Agreement of registered graphical purpose}.
+\end{aligned}
+$$
+
+A successful comparison requires a common
+supported contract and satisfaction of the
+applicable verification requirements.
+
+This definition concerns the supported
+scientific specifications rather than
+universal visual equivalence.
+
+### Comparing alternative representations
+
+We reuse the forest and point-interval
+representations introduced in Section 5.1.
+
+```{r}
+interval_semantic_comparison <- compare_semantics(
+  figure_a = integrity_forest,
+  figure_b = integrity_interval
+)
+
+interval_semantic_comparison$status
+```
+
+```{r}
+stopifnot(
+  identical(
+    interval_semantic_comparison$status,
+    "PASS"
+  )
+)
+```
+
+The two representations have different
+graphical orientations but preserve the
+same declared estimates and uncertainty
+intervals.
+
+The implementation recognizes forest and
+point-interval geometries as having a
+common interval-representation purpose.
+
+### Examining the comparison evidence
+
+The comparison contains the individual
+representation checks, scientific content
+comparison checks, and graphical-purpose
+check.
+
+```{r}
+semantic_checks <-
+  interval_semantic_comparison$checks
+
+semantic_checks$component <- ifelse(
+  startsWith(semantic_checks$id, "first."),
+  "First representation",
+  ifelse(
+    startsWith(semantic_checks$id, "second."),
+    "Second representation",
+    ifelse(
+      semantic_checks$id == "compare.purpose",
+      "Graphical purpose",
+      "Scientific content comparison"
+    )
+  )
+)
+
+knitr::kable(
+  as.data.frame(
+    table(
+      semantic_checks$component,
+      semantic_checks$status
+    )
+  ),
+  col.names = c(
+    "Verification component",
+    "Status",
+    "Number of checks"
+  )
+)
+```
+
+The aggregate status summarizes these
+individual verification outcomes.
+
+It should not replace examination of
+the underlying checks when a comparison
+fails or remains unverified.
+
+### Semantic equivalence does not require visual identity
+
+The forest and point-interval representations in @fig-integrity-common-content illustrate the same scientific content in two orientations. The comparison concerns the registered specifications. Theme edits made after conversion to ggplot are outside that comparison.
+
+### Detecting altered scientific content
+
+We now compare the original forest
+representation with the modified forest
+representation from Section 5.4.
+
+```{r}
+altered_semantic_comparison <-
+  compare_semantics(
+    integrity_forest,
+    altered_integrity_forest
+  )
+
+altered_semantic_comparison$status
+```
+
+```{r}
+knitr::kable(
+  subset(
+    altered_semantic_comparison$checks,
+    status != "PASS"
+  )
+)
+```
+
+```{r}
+stopifnot(
+  identical(
+    audit_plot(integrity_forest)$status,
+    "PASS"
+  ),
+  identical(
+    audit_plot(altered_integrity_forest)$status,
+    "PASS"
+  ),
+  identical(
+    altered_semantic_comparison$status,
+    "FAIL"
+  )
+)
+```
+
+Both individual figures satisfy their
+implemented representation requirements.
+
+Nevertheless, they are not scientifically
+equivalent because their declared numerical
+content differs.
+
+This illustrates the distinction between
+faithful representation of a result and
+agreement with another result.
+
+### Agreement of graphical purpose
+
+Two figures constructed from the same
+scientific result do not necessarily
+communicate the same primary quantity.
+
+Consider the simulation result introduced
+in Section 5.3.
+
+```{r}
+integrity_event_figure <- scientific_plot(
+  integrity_simulation,
+  geometry = "point"
+)
+
+integrity_reliability_figure <- scientific_plot(
+  integrity_simulation,
+  geometry = "reliability"
+)
+```
+
+The event-rate representation communicates
+
+$$
+\widehat{\pi}_{\mathrm{observed}}
+=
+\frac{R}{M},
+$$
+
+where $R$ denotes the observed event
+count and $M$ denotes the number of
+available outcomes.
+
+The reliability representation communicates
+
+$$
+\widehat{q}
+=
+\frac{N-M}{N},
+$$
+
+where $N$ denotes the eligible
+replication count.
+
+Although both quantities are derived
+from the same simulation records, they
+answer different scientific questions.
+
+```{r}
+#| label: fig-semantic-distinct-purposes
+#| fig-cap: "Two representations of the same simulation result with different graphical purposes."
+#| fig-subcap:
+#|   - "Event probabilities among observed outcomes."
+#|   - "Unavailable outcomes per eligible replication."
+#| fig-alt:
+#|   - "Both hypothetical methods have an observed-denominator event rate of 0.75."
+#|   - "Method A has no unavailable outcomes, while Method B has an unavailable-outcome proportion of 0.20."
+#| layout-ncol: 1
+#| fig-width: 7
+#| fig-height: 4.5
+
+as_ggplot(integrity_event_figure) +
+  theme_scientivis("compact")
+
+as_ggplot(integrity_reliability_figure) +
+  theme_scientivis("compact") +
+  labs(title = "Simulation outcome availability",
+       y = "Unavailable proportion")
+```
+
+The scientific result objects agree.
+
+```{r}
+compare_results(
+  integrity_event_figure$result,
+  integrity_reliability_figure$result
+)$status
+```
+
+However, the registered graphical
+purposes differ.
+
+```{r}
+purpose_comparison <- compare_semantics(
+  integrity_event_figure,
+  integrity_reliability_figure
+)
+
+purpose_comparison$status
+
+subset(
+  purpose_comparison$checks,
+  id == "compare.purpose"
+)
+```
+
+```{r}
+stopifnot(
+  identical(
+    purpose_comparison$status,
+    "UNVERIFIED"
+  )
+)
+```
+
+The unverified status does not indicate
+that either figure is scientifically
+incorrect.
+
+It indicates that the implemented
+semantic comparison does not establish
+equivalence between their distinct
+graphical purposes.
+
+### Semantic comparison with unavailable information
+
+We compare the incomplete estimation
+figure from Section 5.5 with itself.
+
+```{r}
+incomplete_semantic_comparison <-
+  compare_semantics(
+    incomplete_integrity_figure,
+    incomplete_integrity_figure
+  )
+
+incomplete_semantic_comparison$status
+```
+
+```{r}
+stopifnot(
+  identical(
+    incomplete_semantic_comparison$status,
+    "UNVERIFIED"
+  )
+)
+```
+
+An identical graphical specification
+does not establish complete semantic
+equivalence when required scientific
+information remains unavailable.
+
+### Artifact-level semantic comparison
+
+The semantic comparison interface also
+recognizes an artifact-level request.
+
+```{r}
+artifact_semantic_comparison <-
+  compare_semantics(
+    integrity_forest,
+    integrity_interval,
+    scope = "artifact"
+  )
+
+artifact_semantic_comparison$status
+```
+
+```{r}
+stopifnot(
+  identical(
+    artifact_semantic_comparison$status,
+    "UNVERIFIED"
+  )
+)
+```
+
+Artifact verification is not implemented
+in the current version.
+
+Consequently, a successful specification
+comparison does not establish semantic
+equivalence of exported PDF, PNG, or
+other rendered artifacts.
+
+### Summary of semantic comparison outcomes
+
+```{r}
+semantic_comparison_summary <- data.frame(
+  comparison = c(
+    "Forest and point-interval representations",
+    "Original and altered scientific estimates",
+    "Event-rate and reliability representations",
+    "Identical incomplete specifications",
+    "Artifact-level comparison"
+  ),
+  status = c(
+    interval_semantic_comparison$status,
+    altered_semantic_comparison$status,
+    purpose_comparison$status,
+    incomplete_semantic_comparison$status,
+    artifact_semantic_comparison$status
+  )
+)
+
+knitr::kable(semantic_comparison_summary)
+```
+
+Semantic comparison establishes agreement
+within the implemented scientific and
+graphical requirements.
+
+It does not establish identical audience
+interpretations, visual quality, statistical
+validity, or equivalence of arbitrary
+external plots.
+
+The next section examines how scientific
+integrity can be maintained during
+graphical modification.
+
+
+## Scientific integrity under graphical modification
+
+Scientific figures frequently require modification
+before publication or presentation.
+
+Such modifications may involve typography,
+colours, graphical orientation, dimensions,
+or interval cap widths.
+
+An important objective is to preserve the
+declared scientific content while modifying
+its presentation.
+
+### Separating content and presentation
+
+Let $R$ denote a scientific result,
+$G$ its graphical specification, and
+$P$ a presentation specification.
+
+The graphical workflow can be expressed
+conceptually as
+
+$$
+R\longrightarrow G\longrightarrow P.
+$$
+
+A presentation modification should not
+silently replace the authoritative scientific
+result.
+
+However, preservation of the source result
+alone does not guarantee that every visual
+property remains appropriate.
+
+ScientiVis provides a structured presentation
+interface for selected graphical modifications.
+
+### Constructing structured presentations
+
+The `present_plot()` interface constructs
+a presentation from an existing scientific
+figure.
+
+We construct two presentations of the
+same forest specification.
+
+```{r}
+integrity_light_presentation <- present_plot(
+  figure = integrity_forest,
+  profile = "journal_double",
+  appearance = "light",
+  palette = "extended",
+  cap_width = 0.18
+)
+
+integrity_dark_presentation <- present_plot(
+  figure = integrity_forest,
+  profile = "journal_double",
+  appearance = "dark",
+  palette = "dark",
+  cap_width = 0.30
+)
+
+class(integrity_light_presentation)
+```
+
+The resulting objects have class
+`cp_presentation`.
+
+Each presentation retains the original
+scientific figure together with its
+presentation settings.
+
+```{r}
+stopifnot(
+  identical(
+    integrity_light_presentation$figure,
+    integrity_forest
+  ),
+  identical(
+    integrity_dark_presentation$figure,
+    integrity_forest
+  )
+)
+```
+
+### Rendering different presentations
+
+The `render_plot()` interface converts
+a structured presentation into its
+graphical representation.
+
+```{r}
+#| label: fig-integrity-structured-presentations
+#| fig-cap: "Two structured presentations of the same scientific figure."
+#| fig-subcap:
+#|   - "Light appearance."
+#|   - "Dark appearance with wider interval caps."
+#| fig-alt:
+#|   - "Forest representation of three treatment coefficients using a light background."
+#|   - "The same estimates and confidence intervals using a dark background and wider interval caps."
+#| layout-ncol: 2
+#| fig-width: 5.5
+#| fig-height: 5
+
+render_plot(integrity_light_presentation)
+
+render_plot(integrity_dark_presentation)
+```
+
+The presentations differ in appearance,
+colour, and interval cap width.
+
+The underlying scientific estimates and
+interval endpoints remain unchanged.
+
+### Interval endpoints and graphical cap widths
+
+An interval representation communicates
+the scientific quantities
+
+$$
+(\widehat{\theta}_i,L_i,U_i).
+$$
+
+The endpoints $L_i$ and $U_i$ describe
+the declared statistical interval.
+
+The cap width is a graphical parameter.
+
+Changing the cap width should modify
+the graphical appearance without changing
+the statistical endpoints.
+
+```{r}
+data.frame(
+  presentation = c("Light", "Dark"),
+  cap_width = c(
+    integrity_light_presentation$cap_width,
+    integrity_dark_presentation$cap_width
+  )
+)
+```
+
+We verify preservation of the underlying
+scientific result.
+
+```{r}
+presentation_content_comparison <- compare_results(
+  integrity_light_presentation$figure$result,
+  integrity_dark_presentation$figure$result
+)
+
+presentation_content_comparison$status
+```
+
+A successful content comparison verifies
+the retained scientific results.
+
+It does not independently verify the
+presentation bindings.
+
+### Auditing structured modifications
+
+The `audit_presentation()` interface
+provides verification of supported
+structured presentations.
+
+```{r}
+light_presentation_audit <- audit_presentation(
+  integrity_light_presentation
+)
+
+dark_presentation_audit <- audit_presentation(
+  integrity_dark_presentation
+)
+
+data.frame(
+  presentation = c("Light", "Dark"),
+  status = c(
+    light_presentation_audit$status,
+    dark_presentation_audit$status
+  )
+)
+```
+
+```{r}
+stopifnot(
+  identical(
+    presentation_content_comparison$status,
+    "PASS"
+  ),
+  identical(
+    light_presentation_audit$status,
+    "PASS"
+  ),
+  identical(
+    dark_presentation_audit$status,
+    "PASS"
+  )
+)
+```
+
+The presentation audit examines the
+original figure requirements and the
+supported modified graphical bindings.
+
+The audit remains a specification-level
+verification rather than a certificate
+of the rendered artifact.
+
+### Detecting changes to scientific content
+
+We now construct a presentation of the
+altered scientific result introduced
+in Section 5.4.
+
+```{r}
+altered_presentation <- present_plot(
+  figure = altered_integrity_forest,
+  profile = "journal_double",
+  appearance = "light",
+  palette = "extended",
+  cap_width = 0.18
+)
+
+audit_presentation(
+  altered_presentation
+)$status
+```
+
+Although the presentation can satisfy
+its individual requirements, its
+scientific content differs from the
+original result.
+
+```{r}
+altered_presentation_comparison <-
+  compare_results(
+    integrity_light_presentation$figure$result,
+    altered_presentation$figure$result
+  )
+
+altered_presentation_comparison$status
+```
+
+```{r}
+stopifnot(
+  identical(
+    altered_presentation_comparison$status,
+    "FAIL"
+  )
+)
+```
+
+Preserving the graphical appearance
+does not establish preservation of
+scientific content.
+
+The authoritative scientific result
+provides the reference against which
+the modified result must be compared.
+
+### Unrestricted graphical modification
+
+ScientiVis figures can also be converted
+into ordinary ggplot objects.
+
+```{r}
+externally_modified_plot <- as_ggplot(
+  integrity_forest
+) +
+  theme_scientivis("compact") +
+  labs(
+    x = "Estimated percentage change"
+  )
+```
+
+The original scientific result declares
+its measurement unit as response units.
+
+The replacement axis label introduces
+a different scientific interpretation
+without an accompanying transformation
+of the numerical quantities.
+
+This is a deliberate negative example.
+
+```{r}
+ggplot2::get_labs(
+  externally_modified_plot
+)$x
+```
+
+The original structured figure has
+not changed.
+
+```{r}
+audit_plot(integrity_forest)$status
+```
+
+The successful audit applies only to
+the original registered specification.
+
+It does not verify the externally
+modified ggplot object.
+
+Consequently, unrestricted graphical
+modification requires additional
+inspection of scientific labels,
+coordinates, and visual appearance.
+
+### A recommended modification workflow
+
+Use a supported structured presentation to change appearance. Compare the source results when scientific content must remain fixed and inspect the rendered output separately.
+
+## Auditing presentations and compositions
+
+Scientific communication frequently involves
+more than a single graphical representation.
+
+Figures may be accompanied by statistical
+tables or combined into multi-panel compositions.
+
+The scientific integrity framework extends
+selected verification requirements to these
+structured communication objects.
+
+### Presentation audit scopes
+
+The `audit_presentation()` interface supports
+three requested verification scopes.
+
+| Scope | Verification objective |
+|-------|------------------------|
+| `specification` | Registered scientific and presentation bindings. |
+| `bundle` | Presentation and required in-memory companion information. |
+| `artifact` | Requested verification of rendered output. |
+
+Artifact verification is not implemented
+in the current version.
+
+Bundle verification does not establish
+that the accompanying information has
+actually been delivered to the reader.
+
+### Compact simulation presentations
+
+Simulation figures may require extensive
+accounting information, including eligible
+replications, observed outcomes, event counts,
+and denominator conventions.
+
+Displaying all this information in a figure
+caption may reduce readability.
+
+ScientiVis permits compact simulation
+captions when the full accounting information
+is retained in an accompanying table.
+
+We reuse the event-rate figure introduced
+in Section 5.6.
+
+```{r}
+full_simulation_presentation <- present_plot(
+  figure = integrity_event_figure,
+  profile = "journal_double",
+  caption = "full"
+)
+
+compact_simulation_presentation <- present_plot(
+  figure = integrity_event_figure,
+  profile = "journal_double",
+  caption = "compact"
+)
+```
+
+```{r}
+#| label: fig-integrity-compact-caption
+#| fig-cap: "A simulation presentation using a compact caption. Complete replication accounting is supplied in the accompanying table."
+#| fig-alt: "Two simulation methods have event probabilities of 0.75. The caption explicitly indicates that full counts must be supplied separately."
+#| fig-width: 7
+#| fig-height: 4.5
+
+render_plot(compact_simulation_presentation)
+```
+
+The compact caption retains the denominator
+declaration and indicates that an accompanying
+accounting table is required.
+
+### The accompanying accounting table
+
+The `presentation_table()` interface derives
+the complete accounting information from
+the original simulation result.
+
+```{r}
+compact_accounting_table <- presentation_table(
+  compact_simulation_presentation
+)
+
+compact_accounting_records <-
+  compact_accounting_table$records
+
+compact_accounting_records$missing <-
+  compact_accounting_table$missing
+
+knitr::kable(
+  compact_accounting_records,
+  digits = 4
+)
+
+compact_accounting_table$denominator
+```
+
+The table retains the statistical record
+identities, replication counts, reported rates,
+and unavailable-outcome counts.
+
+The denominator declaration is retained
+separately.
+
+We verify the accounting arithmetic.
+
+```{r}
+stopifnot(
+  identical(
+    compact_accounting_records$missing,
+    compact_accounting_records$eligible -
+      compact_accounting_records$observed
+  ),
+  identical(
+    compact_accounting_table$denominator,
+    integrity_simulation$denominator
+  )
+)
+```
+
+The figure and table provide complementary
+scientific information.
+
+### Specification and bundle verification
+
+We examine the compact presentation under
+two different audit scopes.
+
+```{r}
+compact_specification_audit <-
+  audit_presentation(
+    compact_simulation_presentation,
+    scope = "specification"
+  )
+
+compact_bundle_audit <-
+  audit_presentation(
+    compact_simulation_presentation,
+    scope = "bundle"
+  )
+
+data.frame(
+  scope = c("Specification", "Bundle"),
+  status = c(
+    compact_specification_audit$status,
+    compact_bundle_audit$status
+  )
+)
+```
+
+```{r}
+stopifnot(
+  identical(
+    compact_specification_audit$status,
+    "UNVERIFIED"
+  ),
+  identical(
+    compact_bundle_audit$status,
+    "PASS"
+  )
+)
+```
+
+The compact presentation alone does not
+establish complete communication of the
+simulation accounting information.
+
+The bundle audit includes the required
+in-memory accounting table.
+
+We examine the corresponding checks.
+
+```{r}
+knitr::kable(
+  subset(
+    compact_bundle_audit$checks,
+    startsWith(id, "communication.")
+  )
+)
+```
+
+A successful bundle audit establishes
+agreement of the supported presentation
+and its derived accounting information.
+
+It does not establish that both objects
+appear together in a published document.
+
+### Comparing presentation audit scopes
+
+```{r}
+full_presentation_audit <- audit_presentation(
+  full_simulation_presentation
+)
+
+compact_artifact_audit <- audit_presentation(
+  compact_simulation_presentation,
+  scope = "artifact"
+)
+
+presentation_scope_summary <- data.frame(
+  presentation = c(
+    "Full caption",
+    "Compact caption",
+    "Compact caption and table",
+    "Rendered artifact request"
+  ),
+  status = c(
+    full_presentation_audit$status,
+    compact_specification_audit$status,
+    compact_bundle_audit$status,
+    compact_artifact_audit$status
+  )
+)
+
+knitr::kable(
+  presentation_scope_summary
+)
+```
+
+The audit scope determines which
+communication requirements are evaluated.
+
+A compact presentation is not inherently
+scientifically incorrect. It requires
+additional accompanying information.
+
+### Constructing scientific compositions
+
+A multi-panel composition combines distinct
+scientific figures into a common graphical
+arrangement.
+
+The `compose_plots()` interface constructs
+registered compositions containing two to
+six named panels.
+
+We combine the original forest and
+point-interval representations.
+
+```{r}
+integrity_composition <- compose_plots(
+  panels = list(
+    A = integrity_forest,
+    B = integrity_interval
+  ),
+  ncol = 2,
+  profile = plot_profile("journal_single", width = 6, height = 4),
+  appearance = "light"
+)
+
+class(integrity_composition)
+```
+
+The composition retains its individual
+panel presentations and layout information.
+
+```{r}
+knitr::kable(
+  integrity_composition$layout
+)
+```
+
+Composition does not merge the underlying
+statistical results.
+
+Each panel retains its own scientific
+specification.
+
+### Auditing a scientific composition
+
+The `audit_composition()` interface
+examines the individual panel presentations
+and supported composition bindings.
+
+```{r}
+integrity_composition_audit <-
+  audit_composition(
+    integrity_composition
+  )
+
+integrity_composition_audit$status
+
+subset(
+  integrity_composition_audit$checks,
+  id %in% c(
+    "layout",
+    "composition.bindings"
+  )
+)
+```
+
+```{r}
+stopifnot(
+  identical(
+    integrity_composition_audit$status,
+    "PASS"
+  )
+)
+```
+
+The checks include the registered panel
+identities, layout, and preservation of
+supported panel bindings.
+
+### Rendering the composition
+
+```{r}
+#| label: fig-integrity-audited-composition
+#| fig-cap: "An audited two-panel composition containing forest and point-interval representations of the same scientific result."
+#| fig-alt: "Panel A contains horizontal coefficient intervals. Panel B contains vertical intervals for the same three treatment coefficients."
+#| fig-width: 12
+#| fig-height: 4.25
+
+grid::grid.newpage()
+
+grid::grid.draw(
+  render_composition(
+    integrity_composition
+  )
+)
+```
+
+The registered rendering interface requires
+a successful specification audit before
+rendering the composition.
+
+The final rendered arrangement still
+requires visual inspection.
+
+### Composition does not establish semantic equivalence
+
+A composition may contain figures that
+communicate different scientific results.
+
+Consider a composition containing the
+original and altered forest representations.
+
+```{r}
+different_content_composition <- compose_plots(
+  panels = list(
+    A = integrity_forest,
+    B = altered_integrity_forest
+  ),
+  ncol = 2,
+  profile = "journal_single",
+  appearance = "light"
+)
+
+different_content_audit <- audit_composition(
+  different_content_composition
+)
+
+different_content_audit$status
+```
+
+The individual panel specifications can
+satisfy their registered requirements.
+
+However, the original and altered figures
+do not contain equivalent scientific content.
+
+```{r}
+compare_semantics(
+  integrity_forest,
+  altered_integrity_forest
+)$status
+```
+
+```{r}
+stopifnot(
+  identical(
+    different_content_audit$status,
+    "PASS"
+  ),
+  identical(
+    altered_semantic_comparison$status,
+    "FAIL"
+  )
+)
+```
+
+A successful composition audit does not
+establish that every panel represents
+the same scientific result.
+
+Panels may intentionally communicate
+different quantities or results.
+
+### Shared graphical scales
+
+The composition interface supports selected
+shared-axis declarations for compatible
+generic numerical figures.
+
+Consider two hypothetical numerical
+trajectories evaluated at common time values.
+
+```{r}
+trajectory_data <- data.frame(
+  id = as.character(1:5),
+  time = 1:5,
+  response_a = c(1, 2, 3, 4, 5),
+  response_b = c(1, 3, 4, 5, 7)
+)
+
+make_trajectory_panel <- function(
+    response,
+    title,
+    y_unit = "Response units") {
+
+  scientific_figure(
+    data = trajectory_data,
+    x = "time",
+    y = response,
+    key = "id",
+    geometry = "line_point",
+    x_label = "Time",
+    y_label = "Response",
+    x_unit = "Days",
+    y_unit = y_unit,
+    x_limits = c(1, 5),
+    y_limits = c(0, 8),
+    title = title,
+    context = "Hypothetical numerical trajectories"
+  )
+}
+
+trajectory_a <- make_trajectory_panel(
+  "response_a",
+  "Trajectory A"
+)
+
+trajectory_b <- make_trajectory_panel(
+  "response_b",
+  "Trajectory B"
+)
+```
+
+Both panels declare common axis labels,
+measurement units, and numerical limits.
+
+```{r}
+shared_axis_composition <- compose_plots(
+  panels = list(
+    A = trajectory_a,
+    B = trajectory_b
+  ),
+  profile = "journal_single",
+  shared_x = "Common time scale",
+  shared_y = "Common response scale"
+)
+
+shared_axis_audit <- audit_composition(
+  shared_axis_composition
+)
+
+shared_axis_audit$status
+```
+
+The registered composition checks examine
+the declared compatibility and agreement
+of the trained numerical ranges and breaks.
+
+They do not establish identical physical
+plotting areas or perfectly aligned axes.
+
+The shared-axis arguments are compatibility
+declarations rather than instructions to
+automatically rewrite incompatible scales.
+
+### Rejecting incompatible shared axes
+
+We introduce a different measurement-unit
+declaration for the second trajectory.
+
+```{r}
+incompatible_trajectory <- make_trajectory_panel(
+  "response_b",
+  "Trajectory B",
+  y_unit = "Percentage points"
+)
+
+tryCatch(
+  compose_plots(
+    panels = list(
+      A = trajectory_a,
+      B = incompatible_trajectory
+    ),
+    profile = "journal_single",
+    shared_y = "Common response scale"
+  ),
+  error = function(e) {
+    conditionMessage(e)
+  }
+)
+```
+
+The requested shared-axis composition is
+rejected because the declared measurement
+units differ.
+
+The constructor does not automatically
+transform the underlying scientific quantities
+to make them comparable.
+
+Shared legends are also supported within
+a restricted registered setting involving
+compatible grouped generic line-point
+representations.
+
+The detailed construction of shared legends
+is deferred to Chapter 6.
+
+### Artifact-level composition verification
+
+```{r}
+composition_artifact_audit <- audit_composition(
+  integrity_composition,
+  scope = "artifact"
+)
+
+composition_artifact_audit$status
+
+stopifnot(
+  identical(
+    composition_artifact_audit$status,
+    "UNVERIFIED"
+  )
+)
+```
+
+Specification verification does not establish
+the fidelity or readability of a final
+rendered composition.
+
+The researcher must inspect the complete
+output, including panel labels, captions,
+legends, clipping, and accompanying tables.
+
+The next section combines the verification
+procedures into an integrated scientific
+auditing workflow.
+
+
+## An integrated scientific auditing workflow
+
+Scientific integrity is most useful when
+incorporated into the analytical workflow
+rather than examined only after graphical
+construction is complete.
+
+This section combines content auditing,
+representation auditing, semantic comparison,
+and presentation verification into a
+reproducible procedure.
+
+### Establishing an authoritative reference
+
+The first step is to identify the scientific
+result that subsequent representations
+are intended to preserve.
+
+We use the hypothetical estimation result
+introduced in Section 5.1.
+
+```{r}
+reference_result <- integrity_result
+
+reference_content_audit <- audit_result(
+  reference_result
+)
+
+stopifnot(
+  reference_content_audit$status == "PASS"
+)
+```
+
+The reference result should be preserved
+separately from subsequent graphical
+objects.
+
+In an applied investigation, it should also
+be associated with the source data,
+statistical procedures, and reproducibility
+information necessary to establish its
+scientific origin.
+
+The content audit alone does not establish
+the correctness of that origin.
+
+### Constructing candidate representations
+
+We construct two alternative representations
+of the reference result.
+
+```{r}
+reference_figure <- scientific_plot(
+  reference_result,
+  geometry = "forest"
+)
+
+candidate_figure <- scientific_plot(
+  reference_result,
+  geometry = "point_interval"
+)
+```
+
+The candidate representation changes the
+graphical orientation while retaining the
+declared scientific quantities.
+
+### A reproducible verification function
+
+The following helper function combines
+the previously introduced auditing
+interfaces.
+
+```{r}
+verify_candidate <- function(reference, candidate) {
+
+  content <- audit_result(
+    candidate$result
+  )
+
+  representation <- audit_plot(
+    candidate
+  )
+
+  result_comparison <- compare_results(
+    reference$result,
+    candidate$result
+  )
+
+  semantic_comparison <- compare_semantics(
+    reference,
+    candidate
+  )
+
+  evidence <- list(
+    content = content,
+    representation = representation,
+    result_comparison = result_comparison,
+    semantic_comparison = semantic_comparison
+  )
+
+  statuses <- vapply(
+    evidence,
+    function(x) x$status,
+    character(1)
+  )
+
+  decision <- if (any(statuses == "FAIL")) {
+    "FAIL"
+  } else if (all(statuses == "PASS")) {
+    "PASS"
+  } else {
+    "UNVERIFIED"
+  }
+
+  list(
+    decision = decision,
+    statuses = statuses,
+    evidence = evidence
+  )
+}
+```
+
+This helper is a teaching function defined
+within the manuscript. It is not an
+additional exported ScientiVis interface.
+
+The individual verification procedures
+partly overlap because semantic comparison
+already incorporates content and
+representation checks.
+
+Retaining the separate outcomes makes
+the verification process easier to inspect
+and explain.
+
+### Positive control
+
+A positive control provides an example
+expected to satisfy the verification
+requirements.
+
+The candidate point-interval representation
+preserves the reference scientific result
+and has a common registered graphical
+purpose.
+
+```{r}
+positive_control <- verify_candidate(
+  reference_figure,
+  candidate_figure
+)
+
+positive_control$statuses
+
+positive_control$decision
+```
+
+```{r}
+stopifnot(
+  positive_control$decision == "PASS"
+)
+```
+
+The positive control demonstrates that
+a change in graphical orientation does
+not necessarily imply a change in
+scientific content.
+
+### Negative numerical control
+
+A negative control introduces a known
+violation that the verification procedure
+is expected to detect.
+
+We use the modified estimation result
+constructed in Section 5.4.
+
+```{r}
+numerical_control <- verify_candidate(
+  reference_figure,
+  altered_integrity_forest
+)
+
+numerical_control$statuses
+```
+
+The modified figure may satisfy its own
+content and representation requirements.
+
+However, it does not preserve the
+authoritative reference result.
+
+```{r}
+stopifnot(
+  numerical_control$decision == "FAIL",
+  numerical_control$statuses[["result_comparison"]] == "FAIL"
+)
+```
+
+The individual comparison checks identify
+the detected differences.
+
+```{r}
+subset(
+  numerical_control$evidence$
+    result_comparison$checks,
+  status == "FAIL"
+)
+```
+
+### Negative interpretational control
+
+A scientific content violation need not
+involve changed numerical coordinates.
+
+We use the result with an altered
+confidence-level declaration introduced
+in Section 5.4.
+
+```{r}
+interpretational_control_figure <-
+  scientific_plot(
+    different_level_result,
+    geometry = "forest"
+  )
+
+interpretational_control <- verify_candidate(
+  reference_figure,
+  interpretational_control_figure
+)
+
+interpretational_control$statuses
+```
+
+```{r}
+stopifnot(
+  interpretational_control$decision == "FAIL"
+)
+```
+
+The estimates and interval endpoints
+remain unchanged.
+
+The confidence-level declaration differs
+from that of the authoritative result.
+
+The negative control demonstrates that
+scientific comparison extends beyond
+numerical coordinates.
+
+### Incomplete-information control
+
+We also examine a candidate containing
+an unavailable interval endpoint.
+
+```{r}
+incomplete_control <- verify_candidate(
+  reference_figure,
+  incomplete_integrity_figure
+)
+
+incomplete_control$statuses
+```
+
+```{r}
+stopifnot(
+  incomplete_control$decision == "UNVERIFIED"
+)
+```
+
+The unavailable endpoint prevents complete
+verification.
+
+Unlike the preceding negative controls,
+this example does not introduce a known
+contradictory numerical endpoint.
+
+### A verification decision table
+
+The four controls can be summarized
+in a common verification table.
+
+```{r}
+workflow_controls <- list(
+  "Alternative orientation" = positive_control,
+  "Altered numerical content" = numerical_control,
+  "Altered confidence level" = interpretational_control,
+  "Unavailable interval endpoint" = incomplete_control
+)
+
+workflow_status_table <- do.call(
+  rbind,
+  lapply(names(workflow_controls), function(name) {
+
+    x <- workflow_controls[[name]]
+
+    data.frame(
+      candidate = name,
+      content = x$statuses[["content"]],
+      representation =
+        x$statuses[["representation"]],
+      result_comparison =
+        x$statuses[["result_comparison"]],
+      semantic_comparison =
+        x$statuses[["semantic_comparison"]],
+      decision = x$decision
+    )
+  })
+)
+
+knitr::kable(workflow_status_table)
+```
+
+The individual audit outcomes identify
+where verification succeeds, fails, or
+remains incomplete.
+
+The aggregate decision prevents a
+successful individual representation audit
+from concealing a detected difference
+relative to the authoritative result.
+
+### Visualizing verification outcomes
+
+A graphical summary can communicate the
+verification outcomes across multiple
+candidates and verification procedures.
+
+```{r}
+workflow_columns <- c(
+  "content",
+  "representation",
+  "result_comparison",
+  "semantic_comparison"
+)
+
+workflow_matrix <- do.call(
+  rbind,
+  lapply(workflow_columns, function(column) {
+
+    data.frame(
+      candidate = workflow_status_table$candidate,
+      check = column,
+      status = workflow_status_table[[column]]
+    )
+  })
+)
+
+workflow_matrix$check <- factor(
+  workflow_matrix$check,
+  levels = workflow_columns,
+  labels = c(
+    "Content",
+    "Representation",
+    "Result comparison",
+    "Semantic comparison"
+  )
+)
+
+workflow_matrix$candidate <- factor(
+  workflow_matrix$candidate,
+  levels = rev(workflow_status_table$candidate)
+)
+```
+
+```{r}
+#| label: fig-integrated-audit-workflow
+#| fig-cap: "Verification outcomes for four controlled scientific figure specifications. Each cell reports the outcome of a particular verification procedure."
+#| fig-alt: "Four rows compare an alternative orientation, altered numerical content, altered confidence level, and an unavailable endpoint. The first passes all checks. The next two pass individual audits but fail comparisons. The last remains unverified."
+#| fig-width: 9
+#| fig-height: 4.5
+
+ggplot(
+  workflow_matrix,
+  aes(
+    x = check,
+    y = candidate,
+    fill = status
+  )
+) +
+  geom_tile(
+    colour = "white",
+    linewidth = 0.8
+  ) +
+  geom_text(
+    aes(label = status),
+    colour = "white",
+    size = 2.8
+  ) +
+  scale_fill_manual(
+    values = c(
+      "PASS" = "#176B91",
+      "FAIL" = "#A83D00",
+      "UNVERIFIED" = "#555555"
+    ),
+    guide = "none"
+  ) +
+  labs(
+    x = NULL,
+    y = NULL,
+    title = "Scientific verification outcomes"
+  ) +
+  theme_scientivis("compact") +
+  theme(
+    panel.grid = element_blank(),
+    axis.text.x = element_text(size = 9)
+  )
+```
+
+The graphical summary is constructed from
+the actual audit outcomes.
+
+Text labels preserve the distinction
+among statuses without relying exclusively
+on colour.
+
+This ordinary ggplot is an explanatory
+diagnostic graphic, not itself a registered
+scientific representation audit.
+
+### Presentation verification
+
+After selecting a candidate that preserves
+the reference content, we construct a
+structured publication presentation.
+
+```{r}
+approved_presentation <- present_plot(
+  figure = candidate_figure,
+  profile = "journal_double",
+  appearance = "light"
+)
+
+approved_presentation_audit <-
+  audit_presentation(
+    approved_presentation
+  )
+
+stopifnot(
+  approved_presentation_audit$status == "PASS"
+)
+```
+
+We separately verify preservation of the
+reference scientific content.
+
+```{r}
+approved_content_comparison <- compare_results(
+  reference_result,
+  approved_presentation$figure$result
+)
+
+stopifnot(
+  approved_content_comparison$status == "PASS"
+)
+```
+
+The resulting presentation satisfies the
+implemented specification requirements
+and preserves the declared reference
+scientific result.
+
+Final rendered output must still be
+inspected.
+
+### Preserving the verification evidence
+
+Verification results can be retained
+alongside the scientific result and
+presentation specifications.
+
+```{r}
+integrity_evidence <- list(
+  reference = reference_result,
+  reference_figure = reference_figure,
+  approved_figure = candidate_figure,
+  presentation = approved_presentation,
+  controls = workflow_controls,
+  presentation_audit =
+    approved_presentation_audit,
+  content_comparison =
+    approved_content_comparison,
+  package_version = as.character(
+    packageVersion("scientivis")
+  ),
+  R_version = R.version.string
+)
+```
+
+We demonstrate preservation and recovery
+using a temporary R data file.
+
+```{r}
+evidence_file <- tempfile(
+  fileext = ".rds"
+)
+
+saveRDS(
+  integrity_evidence,
+  evidence_file
+)
+
+recovered_evidence <- readRDS(
+  evidence_file
+)
+
+stopifnot(
+  identical(
+    integrity_evidence,
+    recovered_evidence
+  )
+)
+
+unlink(evidence_file)
+```
+
+In an actual scientific investigation,
+the evidence may be retained permanently
+with the analysis source code and relevant
+computational provenance.
+
+Serialization preserves the supplied
+objects. It does not independently
+authenticate their scientific origin
+or establish reproducibility across
+software environments.
+
+### A scientific verification policy
+
+The integrated workflow supports a
+practical decision policy.
+
+| Decision | Recommended action |
+|----------|-------------------|
+| PASS | Proceed to subsequent verification and visual inspection. |
+| FAIL | Investigate the detected violation before proceeding. |
+| UNVERIFIED | Obtain the missing information or explicitly document the unresolved verification requirement. |
+
+A verification decision should retain
+its scope and associated evidence.
+
+A successful specification audit should
+never be described as an unconditional
+certificate of scientific correctness.
+
+The next section examines the limitations
+of automated scientific auditing and the
+responsibilities that remain with the
+researcher.
+
+
+## Scope and limitations of automated auditing
+
+Automated scientific auditing provides a
+systematic mechanism for examining selected
+properties of scientific results and graphical
+representations.
+
+Its usefulness depends on a precise understanding
+of its verification scope.
+
+A successful audit should not be interpreted
+as establishing properties that the verification
+procedure does not examine.
+
+### Conditional verification
+
+Let $\mathcal{C}$ denote an implemented
+scientific contract and let $R$ denote a
+structured scientific result.
+
+A successful content audit establishes that
+the implemented requirements of $\mathcal{C}$
+are satisfied by $R$.
+
+This conclusion is conditional on the supplied
+scientific quantities and declarations.
+
+It does not establish that those quantities
+were obtained from a valid scientific analysis.
+
+Similarly, a successful representation audit
+establishes satisfaction of selected graphical
+requirements associated with a registered
+specification.
+
+The distinction can be summarized as
+
+$$
+\text{Verified representation}
+\not\Rightarrow
+\text{Valid statistical analysis}.
+$$
+
+The two properties require different
+verification procedures.
+
+### Internally consistent but scientifically incorrect results
+
+The altered-estimates control in Section 5.9 passes both individual audits and fails comparison with the reference. Agreement with a reference establishes fidelity within the comparison scope. Establish the scientific accuracy of the reference independently.
+
+### Scientific declarations are not independently certified
+
+Structured scientific results may contain
+declarations concerning:
+
+- Statistical targets and measurement units.
+- Confidence levels and uncertainty types.
+- Reference distributions and calibration.
+- Simulation sampling assumptions.
+- Model comparability.
+- Numerical error references.
+- Computational convergence.
+
+The presence of these declarations makes
+scientific assumptions and interpretations
+more explicit.
+
+However, availability of a declaration
+does not establish its truth.
+
+For example, a declared confidence level of
+0.95 does not establish that the corresponding
+interval procedure achieves 95% coverage.
+
+Likewise, a declared independent sampling
+design does not establish independence
+among simulation replications.
+
+These properties require separate
+statistical justification.
+
+### Exact agreement and numerical accuracy
+
+The current scientific comparison framework
+uses exact stored numerical comparisons.
+
+Suppose two independently implemented
+statistical procedures produce estimates
+$\widehat{\theta}_1$ and $\widehat{\theta}_2$.
+
+An exact comparison examines agreement of
+their stored numerical values.
+
+A numerical accuracy investigation may instead
+consider a justified criterion such as
+
+$$
+|\widehat{\theta}_1-\widehat{\theta}_2|
+\leq
+\varepsilon.
+$$
+
+These are different verification objectives.
+
+For illustration, consider the small
+perturbation introduced in Section 5.4.
+
+```{r}
+numerical_difference <- abs(
+  perturbed_estimates$estimate[1] -
+    integrity_estimates$estimate[1]
+)
+
+data.frame(
+  absolute_difference = numerical_difference,
+  illustrative_tolerance = 1e-8,
+  within_tolerance = numerical_difference <= 1e-8,
+  exact_content_comparison =
+    perturbed_comparison$status
+)
+```
+
+The illustrative tolerance comparison
+can be satisfied while the exact
+scientific content comparison fails.
+
+The tolerance is supplied here for
+pedagogical purposes. It is not a
+ScientiVis audit setting or a generally
+appropriate statistical accuracy threshold.
+
+A scientifically justified numerical
+tolerance should depend on the quantities,
+measurement scales, and analytical
+objectives under investigation.
+
+### Unverified information
+
+An `UNVERIFIED` outcome indicates that
+the applicable requirement cannot be
+established within the available
+information or implemented scope.
+
+It should not automatically be interpreted
+as either success or failure.
+
+The appropriate response depends on the
+reason for the unverified status.
+
+| Reason | Appropriate response |
+|--------|----------------------|
+| Missing scientific quantity | Recover or explicitly document the unavailable quantity. |
+| Missing scientific declaration | Supply a justified declaration where possible. |
+| Unsupported contract | Use an applicable supported contract or document the limitation. |
+| Different graphical purposes | Examine the scientific objectives of the figures separately. |
+| Artifact verification unavailable | Inspect the rendered output independently. |
+
+Replacing an unavailable value with an
+arbitrary number solely to obtain a
+successful audit undermines the purpose
+of scientific verification.
+
+### Specification and artifact integrity
+
+A graphical specification describes the
+construction of a figure.
+
+A graphical artifact is the actual
+rendered output, such as an image,
+document, or printed figure.
+
+The final artifact introduces additional
+considerations:
+
+- Rendering-device behaviour.
+- Font availability and substitution.
+- Physical figure dimensions.
+- Clipping and overlapping elements.
+- Visibility of graphical marks.
+- Colour perception and contrast.
+- Readability of labels and legends.
+- Delivery of required accompanying tables.
+
+These properties are not comprehensively
+established by specification auditing.
+
+```{r}
+artifact_scope_summary <- data.frame(
+  object = c(
+    "Scientific figure",
+    "Structured presentation",
+    "Multi-panel composition"
+  ),
+  specification = c(
+    forest_audit$status,
+    light_presentation_audit$status,
+    integrity_composition_audit$status
+  ),
+  artifact = c(
+    audit_plot(
+      integrity_forest,
+      scope = "artifact"
+    )$status,
+    audit_presentation(
+      integrity_light_presentation,
+      scope = "artifact"
+    )$status,
+    audit_composition(
+      integrity_composition,
+      scope = "artifact"
+    )$status
+  )
+)
+
+knitr::kable(artifact_scope_summary)
+```
+
+The artifact requests remain unverified
+because artifact verification is not
+implemented in the current framework.
+
+### Accessibility and scientific communication
+
+A figure can faithfully represent its
+declared scientific quantities while
+remaining difficult to interpret.
+
+Accessibility and effective scientific
+communication require attention to
+visual design and audience needs.
+
+The palette and design diagnostics
+introduced in Chapter 3 can assist with
+selected aspects of graphical evaluation.
+
+However, palette diagnostics and scientific
+specification audits do not jointly
+constitute comprehensive accessibility
+certification.
+
+Researchers should consider alternative
+text, meaningful labels, redundant
+encodings, appropriate contrast, and
+readability at the intended output size.
+
+### Boundaries of the verification framework
+
+The following table summarizes the scope
+of the current scientific integrity
+framework.
+
+| Property | Current verification scope |
+|----------|----------------------------|
+| Required scientific information | Selected domain-specific checks. |
+| Simulation rate arithmetic | Exact agreement with declared stored counts and denominators. |
+| Keyed scientific content agreement | Supported exact comparisons. |
+| Registered graphical bindings | Template-specific verification. |
+| Registered presentation modifications | Supported specification checks. |
+| Composition bindings | Selected panel, range, and guide checks. |
+| Underlying statistical validity | Not independently established. |
+| Scientific truth of user declarations | Not independently established. |
+| Arbitrary external ggplot modifications | Outside the registered audit scope. |
+| Rendered artifact fidelity | Not implemented. |
+| Comprehensive accessibility | Not certified. |
+| Scientific novelty or importance | Requires independent scientific judgment. |
+
+The framework provides specific and
+reproducible verification procedures.
+
+It should not be described as a universal
+scientific certification system.
+
+### Reporting scientific verification
+
+Researchers using scientific audits should
+report the verification procedure, its
+scope, its outcome, and relevant
+limitations.
+
+For example:
+
+> The structured scientific results and their
+> registered graphical specifications passed
+> the ScientiVis content and representation
+> audits. Scientific content agreement with
+> the designated reference result was also
+> verified. Statistical calculations and final
+> rendered figures were examined separately.
+
+This statement identifies the properties
+that were verified without extending the
+claim to unsupported scientific or
+graphical guarantees.
+
+### The responsibility of the researcher
+
+Retain the scientific analysis, audit evidence and an independent record of what readers will see. [Chapter 6](06-publication-graphics.qmd) applies this separation to exported figures.
+
+## Summary and practical exercises
+
+This chapter introduced scientific integrity
+as an explicit component of the scientific
+visualization workflow.
+
+The central objective is to preserve declared
+scientific content while constructing and
+modifying graphical representations.
+
+### Summary of verification interfaces
+
+| Interface | Verification objective |
+|-----------|------------------------|
+| `semantic_contract()` | Identify a domain-specific content contract. |
+| `audit_result()` | Examine declared scientific content. |
+| `compare_results()` | Compare scientific content between results. |
+| `audit_plot()` | Examine registered graphical specifications. |
+| `compare_semantics()` | Compare supported scientific representations. |
+| `audit_presentation()` | Examine supported presentation bindings. |
+| `audit_composition()` | Examine registered multi-panel compositions. |
+
+These interfaces address complementary
+verification objectives.
+
+A successful outcome from one procedure
+does not automatically establish success
+under another verification procedure.
+
+### Key principles
+
+1. Scientific content and graphical appearance
+   should remain distinguishable.
+
+2. Statistical identities, numerical quantities,
+   and scientific declarations contribute to
+   the represented scientific information.
+
+3. Two individually valid results may contain
+   different scientific information.
+
+4. Different graphical representations may
+   preserve equivalent scientific content.
+
+5. Identical scientific results may support
+   different graphical purposes.
+
+6. Unavailable information must be distinguished
+   from detected inconsistencies.
+
+7. Specification verification does not establish
+   rendered artifact fidelity.
+
+8. Automated auditing complements rather than
+   replaces statistical and scientific judgment.
+
+### Exercise 1: Scientific content contracts
+
+Construct estimation, simulation, and
+hypothesis content contracts.
+
+For each contract:
+
+1. Examine its identifier, version, and domain.
+2. Identify representative verification requirements.
+3. Explain why the requirements differ across
+   scientific domains.
+
+Construct an estimation contract with version
+`"2.0"` and use it to audit the estimation result
+from Section 5.1.
+
+Explain the resulting verification status.
+
+### Exercise 2: Three-valued verification
+
+Consider the following individual check outcomes.
+
+| Example | Check 1 | Check 2 | Check 3 |
+|---------|---------|---------|---------|
+| A | PASS | PASS | PASS |
+| B | PASS | UNVERIFIED | PASS |
+| C | PASS | FAIL | UNVERIFIED |
+| D | UNVERIFIED | UNVERIFIED | UNVERIFIED |
+| E | FAIL | PASS | FAIL |
+
+Determine the aggregate conjunctive audit
+status for each example.
+
+Explain why an unverified requirement should
+not automatically be treated as a successful
+or failed requirement.
+
+### Exercise 3: Simulation arithmetic
+
+Consider the following reported simulation
+results.
+
+| Method | Eligible | Observed | Events | Reported rate |
+|--------|---------:|---------:|-------:|--------------:|
+| A | 1,000 | 1,000 | 50 | 0.05 |
+| B | 1,000 | 800 | 40 | 0.04 |
+| C | 1,000 | 500 | 25 | 0.05 |
+| D | 1,000 | 0 | 0 | NA |
+
+Construct a simulation result using the
+observed-denominator convention.
+
+1. Identify inconsistent reported rates.
+2. Perform a content audit.
+3. Examine the failed checks.
+4. Reconstruct the result using
+   `simulation_from_counts()`.
+5. Audit the reconstructed result.
+
+Explain why the undefined rate for Method D
+should remain unavailable.
+
+### Exercise 4: Record ordering and scientific identity
+
+Reuse the estimation result from Section 5.1.
+
+Construct three additional results by:
+
+1. Reversing the physical row order.
+2. Removing one statistical record.
+3. Changing the identity of one treatment.
+
+Compare each result with the original using
+`compare_results()`.
+
+Explain the distinction between record
+ordering and scientific identity.
+
+### Exercise 5: Numerical and interpretational changes
+
+Starting with the original estimation result,
+construct four separate candidates.
+
+Modify only one of the following properties
+for each candidate:
+
+1. A parameter estimate.
+2. An interval endpoint.
+3. The confidence level.
+4. The measurement-unit declaration.
+
+Perform individual content audits and
+comparisons with the original result.
+
+Identify the verification checks associated
+with each detected difference.
+
+Explain why numerical agreement alone is
+insufficient to establish scientific content
+agreement.
+
+### Exercise 6: Scientific equivalence of representations
+
+Construct forest and point-interval
+representations of the original estimation
+result.
+
+1. Audit each representation individually.
+2. Compare their scientific results.
+3. Perform a semantic comparison.
+4. Repeat the comparison after modifying one
+   parameter estimate.
+
+Explain why two individually successful
+representation audits do not establish
+semantic equivalence.
+
+### Exercise 7: Graphical purpose
+
+Construct a simulation result containing
+eligible, observed, and event counts.
+
+Create both an event-rate representation
+and a reliability representation.
+
+Calculate their primary represented quantities
+directly from the simulation records.
+
+Compare the underlying scientific results
+and perform a semantic comparison.
+
+Explain why agreement of the underlying
+scientific records does not establish
+agreement of graphical purpose.
+
+### Exercise 8: Specification and artifact verification
+
+Construct a registered forest representation
+and perform a specification audit.
+
+Convert the figure into an ordinary ggplot
+object and introduce an axis label that
+misrepresents its declared measurement unit.
+
+Examine the modified graphical output.
+
+1. Audit the original structured figure again.
+2. Explain why its audit outcome is unchanged.
+3. Attempt to audit the externally modified
+   ggplot object.
+4. Request an artifact-level audit of the
+   original structured figure.
+
+Discuss which properties remain unverified.
+
+### Exercise 9: Presentation bundles
+
+Construct a simulation figure with a
+compact caption.
+
+1. Perform a specification audit.
+2. Derive its accompanying accounting table.
+3. Perform a bundle audit.
+4. Perform an artifact audit.
+5. Verify the replication counts and
+   denominator declaration directly.
+
+Explain why successful bundle verification
+does not establish that the required table
+has been delivered to the intended reader.
+
+### Exercise 10: Scientific compositions
+
+Construct a two-panel composition containing
+two valid but scientifically different
+estimation results.
+
+Audit the composition and compare the
+scientific content of the two panels.
+
+Next, construct two generic numerical
+trajectory figures with explicitly declared
+axis limits and measurement units.
+
+Attempt to compose them with a shared
+vertical axis after introducing incompatible
+measurement-unit declarations.
+
+Explain the distinction between composition
+verification, shared-axis compatibility,
+and scientific equivalence.
+
+### Integrated practical assignment
+
+#### Scientific objective
+
+Develop a reproducible scientific auditing
+workflow for a statistical analysis of
+the `ToothGrowth` dataset.
+
+The investigation should distinguish the
+correctness of the statistical calculations
+from the preservation of their declared
+scientific content during visualization.
+
+#### Part A: Establish the scientific reference
+
+For each combination of supplement type
+and dose, calculate:
+
+- Sample size.
+- Sample mean.
+- Sample standard deviation.
+- Nominal 95% Student t confidence interval.
+
+Construct a structured estimation result
+using appropriate composite statistical
+identities.
+
+Verify the numerical quantities independently
+of the ScientiVis constructor.
+
+Preserve the resulting authoritative
+scientific result.
+
+#### Part B: Construct alternative representations
+
+Construct forest and point-interval
+representations from the authoritative result.
+
+Perform the applicable content audits,
+representation audits, and semantic comparison.
+
+Explain the verification outcomes.
+
+#### Part C: Develop controlled verification examples
+
+Create the following independent candidates
+from the original scientific result.
+
+| Control | Modification |
+|---------|--------------|
+| Positive control | Reorder statistical records. |
+| Numerical negative control | Change one estimated mean. |
+| Interpretational negative control | Change the confidence-level declaration. |
+| Identity negative control | Remove one supplement-dose record. |
+| Incomplete-information control | Replace one interval endpoint with `NA`. |
+
+Apply the relevant verification procedures
+to each candidate.
+
+Report the expected and observed outcomes.
+
+Investigate any disagreement between them.
+
+#### Part D: Presentation and composition
+
+Construct two supported presentations
+of the original scientific figure using
+different appearances or interval cap widths.
+
+Verify preservation of the source scientific
+result and audit the presentation specifications.
+
+Construct and audit a two-panel composition
+containing the original forest and
+point-interval representations.
+
+Inspect the final rendered figures for
+readability, clipping, labels, and
+scientific interpretation.
+
+#### Part E: Scientific verification report
+
+Prepare a concise report containing:
+
+- Scientific objective and statistical methods.
+- Authoritative scientific result.
+- Independent numerical verification.
+- Positive and negative control definitions.
+- Individual and comparative audit outcomes.
+- Selected graphical representations.
+- Explicit verification scope and limitations.
+- Reproducible R source code.
+
+Retain the complete audit evidence in
+a reproducible form.
+
+Do not describe the successful audits
+as certification of the underlying
+statistical analysis.
+
+#### Assessment criteria
+
+| Criterion | Weight |
+|-----------|-------:|
+| Statistical calculations and scientific reference | 20% |
+| Structured result construction | 15% |
+| Positive and negative control design | 20% |
+| Correct application of verification procedures | 20% |
+| Interpretation of verification limitations | 15% |
+| Reproducibility and scientific communication | 10% |
+| Total | 100% |
+
+### Looking ahead
+
+This chapter established a framework for
+examining declared scientific content and
+supported graphical specifications.
+
+The final chapter focuses on preparing
+scientific graphics for publication,
+presentations, reports, and other
+communication destinations.
+
+We will examine presentation profiles,
+supported graphical refinement, panel
+composition, output dimensions, export
+procedures, and final visual inspection.
+
+The scientific integrity principles
+developed in this chapter remain relevant
+throughout these activities.
+

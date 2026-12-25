@@ -1,0 +1,5131 @@
+# Visual Identity and Design
+
+Scientific graphics communicate information through both their scientific content and their visual organization.
+
+The preceding chapters established the principles of scientific visualization and introduced the construction of graphical representations using R, ggplot2, and ScientiVis.
+
+This chapter examines the visual design of scientific graphics, with particular emphasis on themes, color palettes, graphical encodings, typography, contrast, and visual coherence.
+
+The objective is not simply to produce attractive figures, but to develop systematic visual identities that support clear, consistent, and responsible scientific communication.
+
+## Principles of visual identity
+
+A visual identity is a coordinated collection of graphical characteristics that establishes a recognizable approach to visual presentation.
+
+These characteristics may include colors, typography, backgrounds, graphical elements, spacing, and the organization of visual information.
+
+In scientific visualization, visual identity serves a purpose beyond recognition.
+
+It can establish consistency across related figures, reduce unnecessary variation in graphical appearance, and help readers identify recurring scientific quantities or experimental conditions.
+
+An effective visual identity should support the scientific content rather than compete with it.
+
+### Visual hierarchy
+
+Visual hierarchy refers to the organization of graphical elements according to their relative visual prominence.
+
+Scientific figures frequently contain several types of information.
+
+These may include observations, estimated quantities, confidence intervals, reference values, annotations, axis labels, and legends.
+
+The graphical design should help the reader distinguish the principal scientific information from supporting information.
+
+Consider the relationship between vehicle weight and fuel economy in the `mtcars` dataset.
+
+We construct a figure containing observed measurements and a fitted linear relationship.
+
+```{r}
+library(ggplot2)
+library(scientivis)
+
+identity_base <- ggplot(
+  mtcars,
+  aes(x = wt, y = mpg)
+) +
+  labs(
+    x = "Vehicle weight (1,000 lb)",
+    y = "Fuel economy (mpg)"
+  )
+```
+
+The following comparison illustrates two approaches to establishing visual prominence.
+
+```{r}
+#| label: fig-visual-hierarchy
+#| fig-cap: "Two presentations of the same vehicle measurements and fitted linear relationship, illustrating the effect of graphical emphasis."
+#| fig-subcap:
+#|   - "Observations emphasized."
+#|   - "Estimated relationship emphasized."
+#| fig-alt:
+#|   - "Scatterplot of fuel economy against vehicle weight with prominent orange observations and a thin gray fitted regression line. The observations reveal considerable variation around the negative linear relationship."
+#|   - "The same vehicle observations and fitted regression relationship, with subdued gray observations and a prominent orange regression line. The overall negative association receives greater visual emphasis."
+#| layout-ncol: 2
+#| fig-width: 5.5
+#| fig-height: 4.2
+
+identity_base +
+  geom_point(
+    colour = "#B84A00",
+    size = 3,
+    alpha = 0.85
+  ) +
+  geom_smooth(
+    method = "lm",
+    formula = y ~ x,
+    se = FALSE,
+    colour = "grey45",
+    linewidth = 0.5
+  ) +
+  theme_scientivis("compact")
+
+identity_base +
+  geom_point(
+    colour = "grey50",
+    size = 2,
+    alpha = 0.55
+  ) +
+  geom_smooth(
+    method = "lm",
+    formula = y ~ x,
+    se = FALSE,
+    colour = "#B84A00",
+    linewidth = 1.2
+  ) +
+  theme_scientivis("compact")
+```
+
+Both representations display the same observations and fitted regression relationship.
+
+In the first representation, the observations receive greater visual prominence.
+
+In the second representation, the fitted relationship is emphasized.
+
+Neither presentation is universally preferable.
+
+The appropriate hierarchy depends on whether the scientific objective is primarily to examine individual observations or communicate the estimated relationship.
+
+The fitted line is used here to illustrate graphical emphasis. Its uncertainty has not been displayed.
+
+Visual emphasis should not be interpreted as evidence of greater statistical precision or scientific importance.
+
+### Visual coherence across scientific figures
+
+A scientific manuscript may contain several figures representing different aspects of a common investigation.
+
+Although their scientific quantities may differ, the figures can share common presentation characteristics.
+
+Consistent typography, category encodings, axis formatting, and graphical spacing can establish visual coherence throughout the manuscript.
+
+The following example considers two relationships within the `iris` dataset.
+
+We first obtain a common collection of category encodings using ScientiVis.
+
+```{r}
+identity_species <- levels(iris$Species)
+
+identity_encodings <- scientivis_encodings(
+  keys = identity_species,
+  palette = "extended"
+)
+
+identity_encodings
+```
+
+The returned encoding information includes named color, shape, and line-type vectors.
+
+For the following scatterplots, we use the color and shape components.
+
+```{r}
+#| label: fig-visual-coherence
+#| fig-cap: "Two scientific representations sharing common species encodings and visual presentation specifications."
+#| fig-subcap:
+#|   - "Petal measurements."
+#|   - "Sepal measurements."
+#| fig-alt:
+#|   - "Scatterplot of iris petal width against petal length. Setosa occupies a distinct cluster, while versicolor and virginica partially overlap."
+#|   - "Scatterplot of iris sepal width against sepal length. The species show greater overlap than in the petal measurements, while their color and shape identities remain consistent."
+#| layout-ncol: 2
+#| fig-width: 6
+#| fig-height: 4.5
+
+ggplot(
+  iris,
+  aes(
+    x = Petal.Length,
+    y = Petal.Width,
+    colour = Species,
+    shape = Species
+  )
+) +
+  geom_point(size = 2.3, alpha = 0.8) +
+  scale_colour_manual(
+    values = identity_encodings$colour
+  ) +
+  scale_shape_manual(
+    values = identity_encodings$shape
+  ) +
+  labs(
+    x = "Petal length (cm)",
+    y = "Petal width (cm)",
+    colour = "Species",
+    shape = "Species"
+  ) +
+  theme_scientivis("compact") +
+  theme(legend.position = "bottom")
+
+ggplot(
+  iris,
+  aes(
+    x = Sepal.Length,
+    y = Sepal.Width,
+    colour = Species,
+    shape = Species
+  )
+) +
+  geom_point(size = 2.3, alpha = 0.8) +
+  scale_colour_manual(
+    values = identity_encodings$colour
+  ) +
+  scale_shape_manual(
+    values = identity_encodings$shape
+  ) +
+  labs(
+    x = "Sepal length (cm)",
+    y = "Sepal width (cm)",
+    colour = "Species",
+    shape = "Species"
+  ) +
+  theme_scientivis("compact") +
+  theme(legend.position = "bottom")
+```
+
+The two figures communicate different scientific relationships.
+
+The first represents petal dimensions, whereas the second represents sepal dimensions.
+
+Nevertheless, species identities remain consistent through their common color and shape encodings.
+
+The figures also share a common typographic and visual presentation.
+
+Visual coherence therefore does not require that figures represent identical scientific quantities.
+
+It requires that their common visual characteristics be coordinated appropriately.
+
+## The six ScientiVis themes
+
+ScientiVis provides six graphical theme layouts for common scientific and publication settings.
+
+Each layout provides a coordinated collection of graphical presentation properties through a common programming interface.
+
+The themes offer alternative visual environments for scientific graphics without requiring the researcher to reconstruct the underlying graphical specification.
+
+### Discovering the available themes
+
+The available theme layouts can be obtained using the `scientivis_themes()` function.
+
+```{r}
+available_themes <- scientivis_themes()
+
+available_themes
+```
+
+The six layouts are:
+
+| Theme | Layout identifier |
+|-------|-------------------|
+| Standard | `standard` |
+| Display | `display` |
+| Faceted | `faceted` |
+| Compact | `compact` |
+| Poster Grid | `poster_grid` |
+| Framed | `framed` |
+
+The layout identifiers are supplied to the `theme_scientivis()` function when selecting a graphical theme.
+
+The availability of several layouts allows researchers to explore alternative presentations while retaining a common scientific graphical specification.
+
+### The common theme interface
+
+All six layouts are accessed through the same function.
+
+```{r}
+args(theme_scientivis)
+```
+
+The principal arguments are:
+
+| Argument | Purpose |
+|----------|---------|
+| `layout` | Selects the theme layout. |
+| `base_size` | Establishes the base text size. |
+| `base_family` | Specifies the base font family. |
+| `appearance` | Selects a supported appearance configuration. |
+
+For example, the Standard layout may be selected using:
+
+```{r}
+#| eval: false
+
+theme_scientivis(
+  layout = "standard",
+  base_size = 11,
+  base_family = "sans",
+  appearance = "native"
+)
+```
+
+The `"native"` appearance is used throughout the initial theme comparison.
+
+Alternative appearance configurations are examined in the following section.
+
+### Constructing a common scientific figure
+
+A meaningful comparison of graphical themes requires control over the scientific information being represented.
+
+We therefore construct a common graphical object using the `iris` dataset.
+
+The figure represents petal length and petal width, with species membership distinguished through color and point shape.
+
+```{r}
+gallery_species <- levels(iris$Species)
+
+gallery_encodings <- scientivis_encodings(
+  keys = gallery_species,
+  palette = "extended"
+)
+
+theme_gallery_base <- ggplot(
+  iris,
+  aes(
+    x = Petal.Length,
+    y = Petal.Width,
+    colour = Species,
+    shape = Species
+  )
+) +
+  geom_point(
+    size = 2.4,
+    alpha = 0.9
+  ) +
+  scale_colour_manual(
+    values = gallery_encodings$colour
+  ) +
+  scale_shape_manual(
+    values = gallery_encodings$shape
+  ) +
+  labs(
+    title = "Iris petal measurements",
+    subtitle = "Comparison across three species",
+    x = "Petal length (cm)",
+    y = "Petal width (cm)",
+    colour = "Species",
+    shape = "Species",
+    caption = "Data source: iris, distributed with R."
+  )
+```
+
+The graphical object contains the observations, scientific mappings, category encodings, and informative labels.
+
+The same object will be used throughout the six-theme comparison.
+
+### Comparing the six layouts
+
+Compare the layouts using the same data and scales. Position on a common axis supports direct quantitative comparisons [@cleveland1984]. The table describes the theme objects at their default settings. Native appearance supplies the layout's own canvas and color tokens.
+
+| Layout | Title (base-size multiplier) | Frame and axis lines | Major grid | Legend | Margins (top, right, bottom, left in pt) |
+|:--|:--|:--|:--|:--|:--|
+| Standard | Left, bold, 1.35 | Bottom axis accented | Horizontal | Bottom | 12, 14, 12, 14 |
+| Display | Centered, bold, 1.65 | Heavier axes | Horizontal | Bottom | 18, 18, 14, 18 |
+| Faceted | Left, bold, 1.25 | Panel border, blank axis lines | Both directions | Right | 12, 14, 12, 14 |
+| Compact | Left, plain, 1.20 | Thin axes | Neither direction | Bottom | 8, 10, 8, 10 |
+| Poster Grid | Left, bold, 1.50 | Accented panel border, blank axis lines | Horizontal | Bottom | 18, 20, 18, 20 |
+| Framed | Left, bold, 1.30 | Plot border and accented bottom axis | Both directions | Right | 14, 18, 14, 18 |
+
+Minor grids are blank. The caption size is 0.85 times the base size throughout. Standard native and light specify identical themes, as do Poster Grid native and warm. These are supported options with the same resulting theme within each pair.
+
+### Comparative gallery of the six themes
+
+The six layouts are compared in @fig-six-theme-gallery.
+
+The observations, graphical mappings, category encodings, labels, base text size, and graphical dimensions are held constant.
+
+Only the ScientiVis theme layout is changed.
+
+```{r}
+#| label: fig-six-theme-gallery
+#| fig-cap: "Controlled comparison of the six ScientiVis theme layouts using identical iris observations, scientific mappings, category encodings, labels, and base typography settings."
+#| fig-subcap:
+#|   - "Standard."
+#|   - "Display."
+#|   - "Faceted."
+#|   - "Compact."
+#|   - "Poster Grid."
+#|   - "Framed."
+#| fig-alt:
+#|   - "Iris petal width against petal length using the Standard layout, with species distinguished by consistent colors and shapes."
+#|   - "The same iris measurements and species encodings displayed using the Display layout."
+#|   - "The same iris measurements and species encodings displayed using the Faceted layout."
+#|   - "The same iris measurements and species encodings displayed using the Compact layout."
+#|   - "The same iris measurements and species encodings displayed using the Poster Grid layout."
+#|   - "The same iris measurements and species encodings displayed using the Framed layout."
+#| layout-ncol: 2
+#| fig-width: 6.5
+#| fig-height: 4.8
+#| echo: false
+
+theme_gallery_base +
+  theme_scientivis(
+    layout = "standard",
+    base_size = 11,
+    appearance = "native"
+  )
+
+theme_gallery_base +
+  theme_scientivis(
+    layout = "display",
+    base_size = 11,
+    appearance = "native"
+  )
+
+theme_gallery_base +
+  theme_scientivis(
+    layout = "faceted",
+    base_size = 11,
+    appearance = "native"
+  )
+
+theme_gallery_base +
+  theme_scientivis(
+    layout = "compact",
+    base_size = 11,
+    appearance = "native"
+  )
+
+theme_gallery_base +
+  theme_scientivis(
+    layout = "poster_grid",
+    base_size = 11,
+    appearance = "native"
+  )
+
+theme_gallery_base +
+  theme_scientivis(
+    layout = "framed",
+    base_size = 11,
+    appearance = "native"
+  )
+```
+
+The common scientific structure remains recognizable throughout the gallery.
+
+In particular, the species membership of each observation remains unchanged.
+
+Setosa, versicolor, and virginica retain their explicitly assigned colors and shapes across the six representations.
+
+The comparison illustrates how alternative visual presentations can be explored without reconstructing the scientific graphical specification.
+
+However, preserving numerical values and category encodings does not establish that all presentations are equally readable.
+
+The contrast between the graphical elements and their surrounding backgrounds must also be considered.
+
+### Generating theme collections programmatically
+
+When a large collection of graphical objects must be constructed, it is unnecessary to write a separate expression for every theme.
+
+The available layout identifiers can be combined with an ordinary R iteration procedure.
+
+```{r}
+theme_collection <- setNames(
+  lapply(
+    available_themes,
+    function(layout) {
+      theme_gallery_base +
+        theme_scientivis(
+          layout = layout,
+          base_size = 11,
+          appearance = "native"
+        )
+    }
+  ),
+  available_themes
+)
+
+names(theme_collection)
+```
+
+The resulting named list contains one graphical object for each ScientiVis theme.
+
+Individual graphical objects can be retrieved by their layout identifiers.
+
+```{r}
+#| eval: false
+
+theme_collection[["standard"]]
+
+theme_collection[["compact"]]
+```
+
+This approach is particularly useful for systematic graphical comparisons, theme evaluation, and reproducible figure collections.
+
+### Examining theme properties
+
+A theme object may be inspected directly.
+
+For example, we can examine the plot background and panel background specifications.
+
+```{r}
+gallery_theme <- theme_scientivis("standard")
+
+gallery_theme$plot.background
+
+gallery_theme$panel.background
+```
+
+Other graphical properties, such as axis text, grid lines, and plot titles, may also be examined.
+
+The stored specifications describe components of the theme object.
+
+Some properties may inherit values from other theme elements and may only be fully resolved when the graphical representation is built.
+
+Consequently, inspection of individual theme components should complement, rather than replace, inspection of rendered figures.
+
+### Theme behavior across graphical representations
+
+A scientific theme should be considered in relation to the graphical representation to which it is applied.
+
+A layout that is effective for a sparse scatterplot may behave differently when applied to a figure containing dense annotations, multiple categories, or uncertainty intervals.
+
+We illustrate this principle using species-specific estimates of mean petal length.
+
+For each species, let
+
+$$
+\bar{y}_g
+=
+\frac{1}{n_g}
+\sum_{i=1}^{n_g}y_{gi}
+$$
+
+denote the sample mean.
+
+The estimated standard error is
+
+$$
+\widehat{\operatorname{SE}}(\bar{y}_g)
+=
+\frac{s_g}{\sqrt{n_g}}.
+$$
+
+Under the usual independent normal
+sampling assumptions, a nominal 95%
+Student t confidence interval is
+
+$$
+\bar{y}_g
+\pm
+t_{0.975,n_g-1}
+\frac{s_g}{\sqrt{n_g}}.
+$$
+
+We calculate these quantities explicitly
+before constructing the graphical
+representation.
+
+```{r}
+gallery_summary <- do.call(
+  rbind,
+  lapply(
+    gallery_species,
+    function(g) {
+      y <- iris$Petal.Length[
+        iris$Species == g
+      ]
+
+      n <- length(y)
+      estimate <- mean(y)
+      se <- sd(y) / sqrt(n)
+      critical <- qt(
+        0.975,
+        df = n - 1
+      )
+
+      data.frame(
+        Species = g,
+        n = n,
+        estimate = estimate,
+        lower = estimate - critical * se,
+        upper = estimate + critical * se
+      )
+    }
+  )
+)
+
+gallery_summary$Species <- factor(
+  gallery_summary$Species,
+  levels = gallery_species
+)
+```
+
+We construct a common estimation figure using the stored scientific quantities.
+
+```{r}
+theme_interval_base <- ggplot(
+  gallery_summary,
+  aes(
+    x = Species,
+    y = estimate,
+    colour = Species,
+    shape = Species
+  )
+) +
+  geom_errorbar(
+    aes(
+      ymin = lower,
+      ymax = upper
+    ),
+    width = 0.15,
+    linewidth = 0.8
+  ) +
+  geom_point(size = 3.5) +
+  scale_colour_manual(
+    values = gallery_encodings$colour
+  ) +
+  scale_shape_manual(
+    values = gallery_encodings$shape
+  ) +
+  labs(
+    title = "Mean petal length",
+    subtitle = "Nominal 95% confidence intervals",
+    x = "Species",
+    y = "Estimated mean petal length (cm)"
+  )
+```
+
+The following comparison applies two alternative layouts to the same stored estimates and confidence limits.
+
+```{r}
+#| label: fig-theme-estimation-comparison
+#| fig-cap: "Alternative ScientiVis presentations of identical species-specific sample means and nominal pointwise 95% Student t confidence intervals."
+#| fig-subcap:
+#|   - "Compact layout."
+#|   - "Poster Grid layout."
+#| fig-alt:
+#|   - "Species-specific mean petal lengths with vertical confidence intervals in the Compact layout. Setosa has the smallest estimated mean and virginica has the largest."
+#|   - "The same species-specific means and confidence intervals displayed using the Poster Grid layout. The scientific estimates and uncertainty limits are unchanged."
+#| layout-ncol: 2
+#| fig-width: 5.8
+#| fig-height: 4.5
+
+theme_interval_base +
+  theme_scientivis("compact") +
+  theme(legend.position = "none")
+
+theme_interval_base +
+  theme_scientivis("poster_grid") +
+  theme(legend.position = "none")
+```
+
+Unlike a scatterplot, this representation communicates estimated quantities and associated uncertainty rather than individual observations.
+
+Nevertheless, the same theme interface can be applied without reconstructing the statistical calculations.
+
+The two representations retain the same means, confidence limits, category ordering, and graphical encodings.
+
+## Theme appearance settings
+
+The visual framework of ScientiVis distinguishes between a graphical theme layout and its appearance configuration.
+
+A layout establishes a collection of structural presentation characteristics, including title alignment, axis organization, grid-line behavior, legend placement, and graphical margins.
+
+An appearance configuration modifies selected color properties associated with that layout.
+
+This distinction allows researchers to adapt a graphical representation to alternative visual environments without selecting an entirely different layout.
+
+### Supported appearance configurations
+
+ScientiVis provides five appearance settings through the `appearance` argument of `theme_scientivis()`.
+
+| Appearance | Identifier | Principal characteristics |
+|------------|------------|---------------------------|
+| Native | `native` | Retains the layout-specific color specifications. |
+| Light | `light` | Uses a white canvas with standardized light grid and strip colors. |
+| Warm | `warm` | Uses a warm, off-white canvas. |
+| Dark | `dark` | Uses dark backgrounds and light typographic elements. |
+| Monochrome | `monochrome` | Uses grayscale theme elements. |
+
+The default appearance is `"native"`.
+
+For example, the Standard layout with a dark appearance is selected using:
+
+```{r}
+#| eval: false
+
+theme_scientivis(
+  layout = "standard",
+  appearance = "dark",
+  base_size = 11
+)
+```
+
+The appearance argument modifies the theme rather than the underlying scientific data.
+
+It also does not automatically replace the color or fill scales assigned to graphical data elements.
+
+### Layout and appearance as separate dimensions
+
+The six ScientiVis layouts and five supported appearance settings define a collection of possible theme configurations.
+
+```{r}
+appearance_names <- c(
+  "native",
+  "light",
+  "warm",
+  "dark",
+  "monochrome"
+)
+
+theme_configurations <- expand.grid(
+  layout = scientivis_themes(),
+  appearance = appearance_names,
+  stringsAsFactors = FALSE
+)
+
+nrow(theme_configurations)
+```
+
+There are 30 possible layout–appearance combinations.
+
+However, different configurations need not produce visually distinct representations.
+
+For example, the native Standard layout already uses a white canvas and the light appearance does not alter its existing theme color tokens.
+
+The number of supported configurations should therefore be distinguished from the number of visually distinct designs.
+
+### A controlled appearance comparison
+
+To examine the effect of appearance configurations, we construct a common scientific graphical object.
+
+The example uses vehicle weight and fuel economy from the `mtcars` dataset.
+
+```{r}
+appearance_base <- ggplot(
+  mtcars,
+  aes(x = wt, y = mpg)
+) +
+  geom_point(
+    shape = 21,
+    colour = "#555555",
+    fill = "#B8B8B8",
+    size = 2.8,
+    stroke = 0.6
+  ) +
+  labs(
+    title = "Vehicle weight and fuel economy",
+    subtitle = "Observations from 32 automobiles",
+    x = "Vehicle weight (1,000 lb)",
+    y = "Fuel economy (mpg)",
+    caption = "Data source: mtcars, distributed with R."
+  )
+```
+
+Neutral point encodings are used to help isolate the appearance changes.
+
+The graphical object retains the same scientific quantities throughout the comparison.
+
+### Native appearance
+
+The native appearance retains the layout-specific color configuration.
+
+```{r}
+#| eval: false
+
+appearance_base +
+  theme_scientivis(
+    layout = "poster_grid",
+    appearance = "native"
+  )
+```
+
+For the Poster Grid layout, the native appearance includes a warm canvas, layout-specific grid colors, and corresponding strip specifications.
+
+Other native layouts may use different presentation colors.
+
+The native appearance is therefore defined relative to the selected layout.
+
+### Light appearance
+
+The light appearance standardizes selected theme color properties.
+
+```{r}
+#| eval: false
+
+appearance_base +
+  theme_scientivis(
+    layout = "poster_grid",
+    appearance = "light"
+  )
+```
+
+In the current implementation, the light appearance establishes a white plot canvas, light gray grid lines, and a light gray strip background.
+
+It retains other layout-specific theme properties where applicable.
+
+A light appearance may be appropriate for conventional documents and manuscripts, subject to the intended publication requirements.
+
+### Warm appearance
+
+The warm appearance establishes an off-white plot canvas.
+
+```{r}
+#| eval: false
+
+appearance_base +
+  theme_scientivis(
+    layout = "poster_grid",
+    appearance = "warm"
+  )
+```
+
+The warm canvas uses the color `#FFF7F0`.
+
+The panel background remains white in the current implementation.
+
+The warm appearance changes the canvas specification rather than replacing the complete collection of layout-specific color tokens.
+
+For the Poster Grid layout, the native canvas is already warm.
+
+Consequently, the native and warm appearances of this particular layout use identical theme tokens.
+
+### Dark appearance
+
+The dark appearance establishes a coordinated collection of dark backgrounds, light text, and corresponding accent colors.
+
+```{r}
+#| eval: false
+
+appearance_base +
+  theme_scientivis(
+    layout = "poster_grid",
+    appearance = "dark"
+  )
+```
+
+The plot and panel backgrounds use the color `#181A1D`.
+
+The principal text color is `#EEEEEE`, while the muted text color is `#D0D0D0`.
+
+The accent color is `#FF914D`.
+
+The structural properties of the selected layout remain applicable.
+
+For example, changing the Poster Grid appearance does not replace its structural layout with that of Compact or another ScientiVis theme.
+
+Dark appearances may be useful in presentation environments where surrounding visual materials use dark backgrounds.
+
+However, the graphical data elements must be evaluated against their new background.
+
+### Monochrome appearance
+
+The monochrome appearance establishes grayscale theme elements.
+
+```{r}
+#| eval: false
+
+appearance_base +
+  theme_scientivis(
+    layout = "poster_grid",
+    appearance = "monochrome"
+  )
+```
+
+The theme uses a white canvas, dark gray text, gray accents, and gray grid and border specifications.
+
+The monochrome appearance may provide a useful foundation for grayscale-oriented figures.
+
+However, it does not convert colored observations, lines, or filled regions into grayscale.
+
+The distinction between theme appearance and data encoding is examined below.
+
+### Comparative appearance gallery
+
+The five appearance configurations are compared in @fig-five-appearance-gallery.
+
+The Poster Grid layout is held constant throughout the comparison.
+
+```{r}
+#| label: fig-five-appearance-gallery
+#| fig-cap: "Five appearance configurations applied to the Poster Grid layout. Observations, graphical encodings, labels, layout identifier, and base typography settings remain fixed."
+#| fig-subcap:
+#|   - "Native appearance."
+#|   - "Light appearance."
+#|   - "Warm appearance."
+#|   - "Dark appearance."
+#|   - "Monochrome appearance."
+#| fig-alt:
+#|   - "Vehicle measurements in the Poster Grid layout with its native warm canvas, white panel, and orange accent elements."
+#|   - "The same vehicle measurements with a white canvas and standardized light grid colors, retaining the Poster Grid structural layout."
+#|   - "The same measurements using a warm off-white canvas. For this layout, the warm configuration has the same theme color specifications as the native configuration."
+#|   - "The same vehicle measurements displayed against a dark canvas and panel, with light text and orange accent elements."
+#|   - "The same vehicle measurements displayed using grayscale theme properties and a white background."
+#| layout-ncol: 2
+#| fig-width: 6.5
+#| fig-height: 4.8
+#| echo: false
+
+appearance_base +
+  theme_scientivis(
+    layout = "poster_grid",
+    appearance = "native"
+  )
+
+appearance_base +
+  theme_scientivis(
+    layout = "poster_grid",
+    appearance = "light"
+  )
+
+appearance_base +
+  theme_scientivis(
+    layout = "poster_grid",
+    appearance = "warm"
+  )
+
+appearance_base +
+  theme_scientivis(
+    layout = "poster_grid",
+    appearance = "dark"
+  )
+
+appearance_base +
+  theme_scientivis(
+    layout = "poster_grid",
+    appearance = "monochrome"
+  )
+```
+
+The comparison demonstrates how selected theme colors can be modified while retaining the structural characteristics of a layout.
+
+The native and warm representations also illustrate that supported theme configurations need not correspond to unique visual appearances.
+
+### Inspecting appearance properties
+
+The color specifications of individual theme elements can be examined directly through the returned theme object.
+
+For example:
+
+```{r}
+appearance_dark <- theme_scientivis(
+  layout = "standard",
+  appearance = "dark"
+)
+
+appearance_dark$plot.background$fill
+
+appearance_dark$panel.background$fill
+
+appearance_dark$plot.title$colour
+```
+
+These expressions examine the stored canvas, panel, and title color specifications.
+
+A collection of theme properties can also be extracted systematically.
+
+```{r}
+appearance_properties <- do.call(
+  rbind,
+  lapply(
+    appearance_names,
+    function(a) {
+      th <- theme_scientivis(
+        layout = "poster_grid",
+        appearance = a
+      )
+
+      data.frame(
+        appearance = a,
+        canvas = th$plot.background$fill,
+        panel = th$panel.background$fill,
+        title = th$plot.title$colour,
+        axis_text = th$axis.text$colour
+      )
+    }
+  )
+)
+```
+
+```{r}
+#| label: tbl-appearance-properties
+#| tbl-cap: "Selected theme color specifications for the five Poster Grid appearance configurations."
+#| echo: false
+
+knitr::kable(
+  appearance_properties,
+  col.names = c(
+    "Appearance",
+    "Canvas",
+    "Panel",
+    "Title",
+    "Axis text"
+  )
+)
+```
+
+The table describes selected properties of the theme objects.
+
+It is not a comprehensive assessment of graphical readability or color contrast.
+
+### Appearance and scientific data encodings
+
+A particularly important distinction concerns the relationship between theme appearance and data encodings.
+
+The appearance configuration controls selected non-data graphical elements.
+
+The color, fill, shape, and line-type mappings used to represent scientific quantities are controlled separately.
+
+Consider the common iris scatterplot developed in the previous section.
+
+The following representation applies a monochrome appearance without modifying the original species color scale.
+
+```{r}
+#| label: fig-monochrome-theme-only
+#| fig-cap: "A monochrome theme applied to a figure that retains its original categorical color encodings."
+#| fig-alt: "Iris petal measurements displayed on a white background with grayscale theme elements. The observations retain their original blue, orange, and teal species colors and distinct point shapes."
+#| fig-width: 6.5
+#| fig-height: 4.6
+
+theme_gallery_base +
+  theme_scientivis(
+    layout = "compact",
+    appearance = "monochrome"
+  )
+```
+
+Although the surrounding theme elements are monochrome, the species remain distinguished through their original colors and point shapes.
+
+A grayscale-oriented data representation requires an additional modification of the data color scale.
+
+To demonstrate this distinction, we construct a new graphical object with explicit grayscale category encodings.
+
+```{r}
+appearance_gray_colours <- setNames(
+  c(
+    "#222222",
+    "#666666",
+    "#999999"
+  ),
+  gallery_species
+)
+
+appearance_gray_plot <- ggplot(
+  iris,
+  aes(
+    x = Petal.Length,
+    y = Petal.Width,
+    colour = Species,
+    shape = Species
+  )
+) +
+  geom_point(
+    size = 2.6,
+    alpha = 0.9
+  ) +
+  scale_colour_manual(
+    values = appearance_gray_colours
+  ) +
+  scale_shape_manual(
+    values = gallery_encodings$shape
+  ) +
+  labs(
+    title = "Iris petal measurements",
+    x = "Petal length (cm)",
+    y = "Petal width (cm)",
+    colour = "Species",
+    shape = "Species"
+  )
+```
+
+```{r}
+#| label: fig-monochrome-data-encoding
+#| fig-cap: "A grayscale-oriented scientific representation obtained by combining a monochrome theme with an explicit grayscale data color scale."
+#| fig-alt: "Iris petal measurements represented by three shades of gray. Circles, triangles, and squares provide additional distinctions between the three species."
+#| fig-width: 6.5
+#| fig-height: 4.6
+
+appearance_gray_plot +
+  theme_scientivis(
+    layout = "compact",
+    appearance = "monochrome"
+  )
+```
+
+The grayscale data color scale is explicitly specified.
+
+It is not generated automatically by the monochrome appearance configuration.
+
+The species identities remain supported by distinct point shapes.
+
+Nevertheless, the suitability of the selected grayscale values should be assessed at the intended publication dimensions.
+
+### Adapting typography
+
+The base typography settings can be selected independently of the layout and appearance arguments.
+
+For example:
+
+```{r}
+#| eval: false
+
+appearance_base +
+  theme_scientivis(
+    layout = "standard",
+    appearance = "dark",
+    base_size = 16,
+    base_family = "sans"
+  )
+```
+
+The `base_size` argument must be a finite positive numeric scalar.
+
+Individual theme text elements may use sizes derived from this base value.
+
+For example, in the current Standard layout, the plot title size is 1.35 times the base text size.
+
+Other layouts may use different relative title sizes.
+
+The `base_family` argument controls the base font-family specification.
+
+Actual font rendering may depend on the operating system and graphics device.
+
+Typography and its relationship to graphical accessibility are examined further in Section 3.7.
+
+### Appearance selection and graphical contrast
+
+Changing the appearance of a figure can alter the contrast between graphical data elements and their backgrounds.
+
+A color that is readily visible against a white panel may be difficult to distinguish against a dark panel.
+
+Similarly, a grayscale data color may become difficult to interpret when several graphical categories overlap.
+
+A change in appearance should therefore be followed by an evaluation of the complete graphical representation.
+
+This is particularly important for:
+
+- Small observations and thin lines.
+- Confidence intervals and uncertainty ribbons.
+- Graphical elements with partial transparency.
+- Dense collections of overlapping categories.
+- Reference lines and annotations.
+
+The appearance configuration does not automatically establish suitable contrast for all graphical elements.
+
+The researcher remains responsible for selecting appropriate data encodings and evaluating the rendered artifact.
+
+## Categorical color palettes
+
+Color is one of the principal graphical properties used to distinguish scientific categories.
+
+Experimental treatments, statistical methods, biological species, population groups, and other qualitative variables may be represented through distinct colors.
+
+A categorical palette provides a collection of colors intended to distinguish such identities.
+
+Unlike a continuous color scale, a categorical palette does not necessarily communicate a numerical ordering or magnitude.
+
+The selection and assignment of categorical colors should therefore reflect the scientific structure of the represented variables.
+
+### Available categorical palettes
+
+ScientiVis provides four categorical palettes.
+
+| Palette | Identifier | Maximum categories |
+|---------|------------|-------------------:|
+| Classic | `classic` | 4 |
+| Extended | `extended` | 6 |
+| Monochrome | `monochrome` | 4 |
+| Dark | `dark` | 6 |
+
+These palettes can be obtained through the `scientivis_palette()` function.
+
+```{r}
+args(scientivis_palette)
+```
+
+The `palette` argument identifies the desired collection of colors.
+
+The optional `n` argument determines the number of categorical colors returned.
+
+When `n` is omitted, the complete palette is returned.
+
+### Examining palette colors
+
+The classic palette can be obtained as follows.
+
+```{r}
+scientivis_palette("classic")
+```
+
+The extended palette provides six colors.
+
+```{r}
+scientivis_palette("extended")
+```
+
+The monochrome and dark palettes can be examined using the same interface.
+
+```{r}
+scientivis_palette("monochrome")
+
+scientivis_palette("dark")
+```
+
+The returned values are hexadecimal RGB color specifications.
+
+These values may be used directly within ggplot2 scales and graphical elements.
+
+### The categorical palette gallery
+
+A visual comparison of the four palettes is presented in @fig-categorical-palette-gallery.
+
+We first construct a reusable data frame containing all categorical palette colors.
+
+```{r}
+categorical_palettes <- c(
+  "classic",
+  "extended",
+  "monochrome",
+  "dark"
+)
+
+categorical_swatch_data <- do.call(
+  rbind,
+  lapply(
+    categorical_palettes,
+    function(p) {
+      colours <- scientivis_palette(p)
+
+      data.frame(
+        palette = p,
+        position = seq_along(colours),
+        colour = colours
+      )
+    }
+  )
+)
+```
+
+A small graphical function will display each palette against an illustrative background.
+
+```{r}
+draw_categorical_palette <- function(
+  palette,
+  background = "#FFFFFF"
+) {
+  swatches <- categorical_swatch_data[categorical_swatch_data$palette == palette, ]
+  stopifnot(identical(swatches$colour, scientivis_palette(palette)))
+
+  text_colour <- if (
+    background == "#181A1D"
+  ) {
+    "#EEEEEE"
+  } else {
+    "#242424"
+  }
+
+  ggplot(
+    swatches,
+    aes(
+      x = position,
+      y = 1,
+      fill = colour
+    )
+  ) +
+    geom_tile(
+      width = 0.94,
+      height = 0.65
+    ) +
+    geom_text(
+      aes(
+        y = 0.48,
+        label = colour
+      ),
+      colour = text_colour,
+      size = 3
+    ) +
+    scale_fill_identity() +
+    scale_x_continuous(
+      limits = c(0.5, nrow(swatches) + 0.5),
+      breaks = NULL
+    ) +
+    scale_y_continuous(
+      limits = c(0.2, 1.5),
+      breaks = NULL
+    ) +
+    labs(
+      title = paste(
+        tools::toTitleCase(palette),
+        "palette"
+      )
+    ) +
+    theme_void(base_size = 11) +
+    theme(
+      plot.title = element_text(
+        colour = text_colour,
+        face = "bold",
+        margin = margin(b = 5)
+      ),
+      plot.background = element_rect(
+        fill = background,
+        colour = NA
+      ),
+      panel.background = element_rect(
+        fill = background,
+        colour = NA
+      ),
+      plot.margin = margin(
+        8, 10, 8, 10
+      )
+    )
+}
+```
+
+The use of `scale_fill_identity()` ensures that the hexadecimal values are interpreted directly as graphical colors.
+
+The following gallery displays the complete color collections.
+
+```{r}
+#| label: fig-categorical-palette-gallery
+#| fig-cap: "The four categorical ScientiVis palettes. Hexadecimal RGB specifications are displayed beneath the corresponding color swatches."
+#| fig-subcap:
+#|   - "Classic: four colors."
+#|   - "Extended: six colors."
+#|   - "Monochrome: four colors."
+#|   - "Dark: six colors."
+#| fig-alt:
+#|   - "Four color swatches consisting of burnt orange, dark charcoal, gray, and brown."
+#|   - "Six color swatches consisting of blue, burnt orange, teal, purple, gray, and magenta."
+#|   - "Four grayscale swatches progressing from near black to medium-light gray."
+#|   - "Six color swatches on a dark background, consisting of light orange, light blue, mint green, lavender, pink, and light gray."
+#| layout-ncol: 1
+#| fig-width: 7
+#| fig-height: 1.8
+#| echo: false
+
+draw_categorical_palette("classic")
+
+draw_categorical_palette("extended")
+
+draw_categorical_palette("monochrome")
+
+draw_categorical_palette(
+  "dark",
+  background = "#181A1D"
+)
+```
+
+The dark palette is displayed against a dark background to illustrate its intended visual environment.
+
+The remaining palettes are displayed against white backgrounds.
+
+These swatches communicate the actual palette colors.
+
+They do not, by themselves, establish that every color combination is suitable for every graphical application.
+
+### Selecting a subset of colors
+
+The `n` argument allows a researcher to obtain a specified number of colors.
+
+For example:
+
+```{r}
+scientivis_palette(
+  palette = "extended",
+  n = 3
+)
+```
+
+The first three colors of the extended palette are returned.
+
+The function selects colors according to their stored palette order.
+
+It does not search for an optimal subset based on the scientific data, graphical background, or pairwise color distances.
+
+Consequently, the researcher should evaluate the selected colors in their intended graphical context.
+
+### Palette capacity and non-recycling behavior
+
+The categorical palettes have finite capacities.
+
+For example, the extended palette contains six distinct hexadecimal color values.
+
+Requesting seven colors from this palette is unsupported.
+
+```{r}
+#| eval: false
+
+scientivis_palette(
+  palette = "extended",
+  n = 7
+)
+```
+
+This request produces an error rather than recycling an existing color.
+
+The behavior can be examined without interrupting the execution of the manuscript.
+
+```{r}
+tryCatch(
+  scientivis_palette(
+    palette = "extended",
+    n = 7
+  ),
+  error = function(e) {
+    conditionMessage(e)
+  }
+)
+```
+
+The same principle applies to the classic and monochrome palettes, which each support at most four categorical colors.
+
+The absence of automatic recycling is a deliberate design constraint.
+
+If seven scientific categories were assigned a six-color palette through automatic recycling, at least two categories would receive the same color.
+
+The resulting graphical representation could become ambiguous if color were the only distinguishing property.
+
+For investigations involving more categories than the available palette capacity, alternative graphical strategies may be required.
+
+These may include direct labels, faceting, additional graphical encodings, or explicitly designed custom scales.
+
+Scientifically distinct categories should not be combined merely to satisfy a palette capacity limit.
+
+### Explicit category identities
+
+Selecting a collection of colors is distinct from assigning those colors to scientific categories.
+
+A categorical palette returns an ordered vector of colors.
+
+For reproducible scientific graphics, the association between a category and its color should be established explicitly.
+
+Consider three experimental methods.
+
+```{r}
+method_keys <- c(
+  "Method A",
+  "Method B",
+  "Method C"
+)
+
+method_colours <- setNames(
+  scientivis_palette(
+    palette = "extended",
+    n = length(method_keys)
+  ),
+  method_keys
+)
+
+method_colours
+```
+
+The resulting vector establishes a named mapping between scientific identities and graphical colors.
+
+A named mapping is particularly useful when the order of observations changes or when a figure displays only a subset of the original categories.
+
+The mapping can be reused without reassigning colors according to the order in which observations appear.
+
+### The ScientiVis categorical scale interface
+
+ScientiVis provides two graphical scale interfaces for categorical color assignments.
+
+The `scale_colour_scientivis()` function controls the color aesthetic.
+
+The `scale_fill_scientivis()` function controls the fill aesthetic.
+
+For categorical palettes, the scientific category identities must be supplied through the `keys` argument.
+
+For example:
+
+```{r}
+#| eval: false
+
+scale_colour_scientivis(
+  palette = "extended",
+  keys = method_keys,
+  name = "Method"
+)
+```
+
+The scale establishes an explicit association between the supplied identities and the ordered palette colors.
+
+The key order determines the assignment of palette colors to categories.
+
+It also establishes the scale limits and legend breaks in the current implementation.
+
+Consequently, the key vector should be defined according to the intended scientific category specification.
+
+The swatches in @fig-categorical-palette-gallery show the colors available for named categories. Use the same key vector across related color and fill displays, and evaluate a dark palette against the intended background.
+
+### Categorical fill scales
+
+Categorical colors may also be used to represent filled graphical regions.
+
+For example, consider the distribution of petal length across the three iris species.
+
+```{r}
+#| label: fig-categorical-fill-boxplot
+#| fig-cap: "Species-specific petal length distributions represented through boxplots using the extended categorical fill palette."
+#| fig-alt: "Three vertical boxplots representing the distributions of petal length for setosa, versicolor, and virginica. The species use blue, burnt-orange, and teal fills, respectively."
+#| fig-width: 6.5
+#| fig-height: 4.5
+
+ggplot(
+  iris,
+  aes(
+    x = Species,
+    y = Petal.Length,
+    fill = Species
+  )
+) +
+  geom_boxplot(
+    width = 0.58,
+    colour = "#333333"
+  ) +
+  scale_fill_scientivis(
+    palette = "extended",
+    keys = gallery_species,
+    name = "Species"
+  ) +
+  labs(
+    x = "Species",
+    y = "Petal length (cm)"
+  ) +
+  theme_scientivis("compact") +
+  theme(legend.position = "none")
+```
+
+The species identities correspond to the same extended-palette assignments used in the scatterplot.
+
+However, the graphical property being controlled is different.
+
+The scatterplot uses the color aesthetic to distinguish points.
+
+The boxplot uses the fill aesthetic to distinguish the interiors of the boxes.
+
+The two scale interfaces support consistent category assignments across these different graphical representations.
+
+### Preserving category identities under subsetting
+
+A scientific investigation may contain figures that represent different subsets of the same collection of categories.
+
+Reconstructing the palette assignment independently for every subset can introduce unintended changes in category colors.
+
+Consider an iris dataset containing only versicolor and virginica.
+
+```{r}
+iris_subset <- subset(
+  iris,
+  Species != "setosa"
+)
+
+iris_subset$Species <- droplevels(
+  iris_subset$Species
+)
+```
+
+Suppose that the extended palette is reassigned using only the remaining species.
+
+```{r}
+subset_colours <- setNames(
+  scientivis_palette(
+    palette = "extended",
+    n = 2
+  ),
+  levels(iris_subset$Species)
+)
+
+subset_colours
+```
+
+The remaining species now receive the first and second palette colors.
+
+These assignments differ from their original assignments in the three-species representation.
+
+Instead, the complete original category specification can be retained.
+
+```{r}
+original_species_colours <- setNames(
+  scientivis_palette(
+    palette = "extended",
+    n = length(gallery_species)
+  ),
+  gallery_species
+)
+
+original_species_colours[
+  levels(iris_subset$Species)
+]
+```
+
+The original color identities are preserved.
+
+The graphical scale can also retain the complete category specification.
+
+```{r}
+#| label: fig-palette-subset-comparison
+#| fig-cap: "The consequences of reconstructing a categorical color mapping after subsetting, compared with preserving the original scientific identity mapping."
+#| fig-subcap:
+#|   - "Colors reassigned to the subset."
+#|   - "Original category assignments preserved."
+#| fig-alt:
+#|   - "Versicolor and virginica petal measurements displayed in blue and burnt orange after assigning the first two extended-palette colors to the remaining categories."
+#|   - "The same subset displayed with the original burnt-orange and teal category assignments preserved. The scale retains the original three-species domain."
+#| layout-ncol: 2
+#| fig-width: 5.8
+#| fig-height: 4.5
+
+ggplot(
+  iris_subset,
+  aes(
+    x = Petal.Length,
+    y = Petal.Width,
+    colour = Species
+  )
+) +
+  geom_point(size = 2.6) +
+  scale_colour_scientivis(
+    palette = "extended",
+    keys = levels(iris_subset$Species),
+    name = "Species"
+  ) +
+  labs(
+    x = "Petal length (cm)",
+    y = "Petal width (cm)"
+  ) +
+  theme_scientivis("compact")
+
+ggplot(
+  iris_subset,
+  aes(
+    x = Petal.Length,
+    y = Petal.Width,
+    colour = Species
+  )
+) +
+  geom_point(size = 2.6) +
+  scale_colour_scientivis(
+    palette = "extended",
+    keys = gallery_species,
+    name = "Species"
+  ) +
+  labs(
+    x = "Petal length (cm)",
+    y = "Petal width (cm)"
+  ) +
+  theme_scientivis("compact")
+```
+
+The first representation assigns colors according to the reduced category specification.
+
+The second retains the original category-to-color mapping.
+
+Neither operation changes the observed petal measurements.
+
+Nevertheless, the second approach preserves category color identities across related figures.
+
+The retained scale domain may include categories that are absent from the displayed observations.
+
+Whether absent categories should also appear in the legend depends on the scientific purpose of the figure.
+
+Section 3.6 develops more comprehensive strategies for maintaining consistent graphical identities.
+
+### Missing and unspecified category values
+
+The categorical ScientiVis scale interfaces provide a `na.value` argument.
+
+The default specification is `"#777777"`.
+
+For example:
+
+```{r}
+#| eval: false
+
+scale_colour_scientivis(
+  palette = "extended",
+  keys = gallery_species,
+  name = "Species",
+  na.value = "#999999"
+)
+```
+
+The argument specifies the color used for missing scale values, including values mapped to missing because they fall outside the specified categorical domain.
+
+A value assigned the missing color is not necessarily an originally missing scientific observation.
+
+It may instead represent an identity that was not included in the scale specification.
+
+Researchers should therefore verify that the observed scientific categories correspond to the intended scale keys.
+
+This graphical behavior should not be confused with a statistical missing-data procedure.
+
+## Sequential and diverging palettes
+
+The preceding section examined categorical color encodings, in which colors distinguish scientific identities.
+
+Continuous color encodings serve a different purpose.
+
+They establish a graphical relationship between numerical quantities and colors.
+
+Examples include probabilities, concentrations, temperatures, estimated parameters, prediction errors, and numerical response surfaces.
+
+The choice of continuous palette should reflect the mathematical and scientific structure of the represented quantity.
+
+### Color as a numerical mapping
+
+Let $z$ denote a numerical scientific quantity and let $\mathcal{C}$ denote a collection of representable colors.
+
+A continuous color scale defines a mapping
+
+$$
+c:\mathcal{D}\longrightarrow\mathcal{C},
+$$
+
+where $\mathcal{D}$ denotes the numerical domain
+over which the scale is defined.
+
+The mapping associates each represented numerical value with a graphical color.
+
+Unlike categorical color assignments, continuous scales typically interpolate colors between selected anchor values.
+
+The resulting color progression should support the interpretation of numerical magnitude or deviation from a reference value.
+
+Two important classes of continuous scales are sequential and diverging scales.
+
+### Available continuous palettes
+
+ScientiVis provides two continuous palettes.
+
+| Palette | Identifier | Number of anchors |
+|---------|------------|------------------:|
+| Sequential | `sequential` | 5 |
+| Diverging | `diverging` | 3 |
+
+The palette anchors can be obtained using `scientivis_palette()`.
+
+```{r}
+sequential_anchors <- scientivis_palette(
+  "sequential"
+)
+
+diverging_anchors <- scientivis_palette(
+  "diverging"
+)
+
+sequential_anchors
+
+diverging_anchors
+```
+
+Unlike categorical palettes, continuous palettes return anchor colors rather than a collection of category assignments.
+
+The number of anchors does not restrict the number of numerical values that can be represented.
+
+Intermediate colors are obtained through the underlying continuous scale implementation.
+
+The `n` argument is therefore unsupported for the continuous palettes.
+
+```{r}
+tryCatch(
+  scientivis_palette(
+    palette = "sequential",
+    n = 10
+  ),
+  error = function(e) {
+    conditionMessage(e)
+  }
+)
+```
+
+This distinction prevents continuous palette anchors from being confused with a requested collection of discrete category colors.
+
+### Sequential color scales
+
+A sequential color scale represents an ordered numerical quantity through a progression of colors.
+
+The ScientiVis sequential palette uses a progression from light lavender-blue to deep blue.
+
+Such a progression can be useful when the scientific objective is to distinguish relatively small and large numerical values.
+
+Examples include:
+
+- Probabilities.
+- Concentrations.
+- Measurement intensities.
+- Variance estimates.
+- Absolute prediction errors.
+- Nonnegative response surfaces.
+
+Sequential scales are not restricted to nonnegative quantities.
+
+They may also represent signed numerical values when the principal objective is to communicate their overall ordering rather than their deviations from a particular reference.
+
+### Representing a probability surface
+
+Consider the bivariate mathematical function
+
+$$
+p(x_1,x_2)
+=
+\frac{1}
+{1+\exp\{-(x_1+x_2)\}}.
+$$
+
+The function takes values strictly between
+zero and one for finite arguments.
+
+It may be interpreted as an illustrative logistic probability surface.
+
+The function is defined analytically here; it is not estimated from observed data.
+
+We evaluate the function over a rectangular grid of predictor values.
+
+```{r}
+probability_grid <- expand.grid(
+  x1 = seq(
+    -4, 4,
+    length.out = 101
+  ),
+  x2 = seq(
+    -4, 4,
+    length.out = 101
+  )
+)
+
+probability_grid$probability <- plogis(
+  probability_grid$x1 +
+    probability_grid$x2
+)
+```
+
+The numerical quantities can be represented using a rectangular graphical surface.
+
+```{r}
+#| label: fig-sequential-probability
+#| fig-cap: "An analytically defined logistic probability surface represented using the ScientiVis sequential fill palette."
+#| fig-alt: "Square heatmap of a logistic probability surface. Probabilities increase from the lower-left region toward the upper-right region. A diagonal transition separates relatively small and large probabilities."
+#| fig-width: 6.5
+#| fig-height: 5
+
+ggplot(
+  probability_grid,
+  aes(
+    x = x1,
+    y = x2,
+    fill = probability
+  )
+) +
+  geom_raster() +
+  scale_fill_scientivis(
+    palette = "sequential",
+    name = "Probability"
+  ) +
+  coord_equal() +
+  labs(
+    title = "Logistic probability surface",
+    x = expression(x[1]),
+    y = expression(x[2])
+  ) +
+  theme_scientivis("compact") +
+  theme(
+    legend.position = "right"
+  )
+```
+
+The two positional axes represent the predictor values.
+
+The fill color represents the corresponding probability.
+
+Darker colors correspond to larger values under the selected sequential palette.
+
+The scientific interpretation is supplied by the numerical color legend.
+
+The color progression does not replace the mathematical definition of the probability surface.
+
+### Continuous color and fill aesthetics
+
+Continuous numerical encodings can be applied to different graphical properties.
+
+The `scale_fill_scientivis()` function controls the interiors of graphical regions.
+
+The `scale_colour_scientivis()` function controls the color aesthetic, which may correspond to points or lines.
+
+For example, consider the vehicle measurements in the `mtcars` dataset.
+
+```{r}
+#| label: fig-sequential-point-colour
+#| fig-cap: "Vehicle weight and fuel economy with engine displacement represented using a continuous sequential color scale."
+#| fig-alt: "Scatterplot of fuel economy against vehicle weight, with each point colored according to engine displacement. Heavier vehicles generally exhibit lower fuel economy and larger engine displacement."
+#| fig-width: 6.5
+#| fig-height: 4.7
+
+ggplot(
+  mtcars,
+  aes(
+    x = wt,
+    y = mpg,
+    colour = disp
+  )
+) +
+  geom_point(
+    size = 3.5,
+    alpha = 1
+  ) +
+  scale_colour_scientivis(
+    palette = "sequential",
+    name = "Displacement\n(cubic inches)"
+  ) +
+  labs(
+    x = "Vehicle weight (1,000 lb)",
+    y = "Fuel economy (mpg)"
+  ) +
+  theme_scientivis("compact")
+```
+
+The horizontal and vertical coordinates represent vehicle weight and fuel economy.
+
+The continuous color scale introduces engine displacement as an additional numerical variable.
+
+The researcher should evaluate whether all colors remain sufficiently visible against the graphical background.
+
+In particular, the lightest sequential colors may be difficult to distinguish when used for small points on a white panel.
+
+A palette that is appropriate for large filled regions is not necessarily equally effective for small graphical marks.
+
+### Diverging color scales
+
+Some scientific quantities are most naturally interpreted through their deviation from a meaningful reference value.
+
+Let $z$ denote such a quantity and let $m$ denote its reference value.
+
+The signed deviation is
+
+$$
+d(z)=z-m.
+$$
+
+The quantity lies below the reference
+when $d(z)<0$, equals the reference
+when $d(z)=0$, and lies above the
+reference when $d(z)>0$.
+
+A diverging color scale uses contrasting color progressions on the two sides of the reference.
+
+The ScientiVis diverging palette uses blue, a light neutral color, and red as its three anchor colors.
+
+The numerical midpoint identifies the value associated with the neutral color.
+
+### Choosing a scientifically meaningful midpoint
+
+The midpoint should be determined by the scientific interpretation of the represented quantity.
+
+Examples include:
+
+| Scientific quantity | Possible reference value |
+|---------------------|-------------------------:|
+| Signed estimation error | 0 |
+| Difference between population means | 0 |
+| Log odds ratio | 0 |
+| Odds ratio | 1 |
+| Ratio of two positive quantities | 1 |
+| Deviation from a target probability | Specified target |
+
+The appropriate reference depends on the scientific parameterization.
+
+For example, an odds ratio of one represents equality of odds, whereas a log odds ratio of zero represents the same reference condition on a different numerical scale.
+
+These scales should not be confused when choosing the midpoint.
+
+The current ScientiVis implementation requires an explicit finite numerical midpoint for a diverging scale.
+
+```{r}
+#| eval: false
+
+scale_fill_scientivis(
+  palette = "diverging",
+  midpoint = 0,
+  name = "Signed deviation"
+)
+```
+
+The package does not automatically select zero, the sample mean, or the center of the observed numerical range.
+
+The reference value must be supplied by the researcher.
+
+### Representing a signed response surface
+
+Consider the analytical function
+
+$$
+d(x_1,x_2)
+=
+x_1^2-x_2^2.
+$$
+
+The function is positive when
+
+$$
+|x_1|>|x_2|,
+$$
+
+negative when
+
+$$
+|x_1|<|x_2|,
+$$
+
+and equal to zero when
+
+$$
+|x_1|=|x_2|.
+$$
+
+This example provides a useful
+illustration of a scientific
+quantity with a meaningful zero
+reference.
+
+We evaluate the function over a rectangular grid.
+
+```{r}
+deviation_grid <- expand.grid(
+  x1 = seq(
+    -2, 2,
+    length.out = 151
+  ),
+  x2 = seq(
+    -2, 2,
+    length.out = 151
+  )
+)
+
+deviation_grid$deviation <-
+  deviation_grid$x1^2 -
+  deviation_grid$x2^2
+```
+
+The numerical surface can be represented using a diverging fill scale.
+
+```{r}
+#| label: fig-diverging-deviation
+#| fig-cap: "Analytical signed response surface defined by the difference of two squared predictors, represented using a diverging color scale centered at zero."
+#| fig-alt: "Square heatmap with red regions near the left and right sides and blue regions near the upper and lower sides. Two diagonal lines identify the zero reference, forming an X-shaped boundary between positive and negative values."
+#| fig-width: 6.5
+#| fig-height: 5
+
+ggplot(
+  deviation_grid,
+  aes(
+    x = x1,
+    y = x2,
+    fill = deviation
+  )
+) +
+  geom_raster() +
+  geom_abline(
+    slope = c(-1, 1),
+    intercept = 0,
+    colour = "#333333",
+    linetype = "dashed",
+    linewidth = 0.45
+  ) +
+  scale_fill_scientivis(
+    palette = "diverging",
+    midpoint = 0,
+    name = "Signed value"
+  ) +
+  coord_equal() +
+  labs(
+    title = expression(
+      d(x[1], x[2]) == x[1]^2 - x[2]^2
+    ),
+    x = expression(x[1]),
+    y = expression(x[2])
+  ) +
+  theme_scientivis("compact") +
+  theme(
+    legend.position = "right"
+  )
+```
+
+The blue regions represent negative function values.
+
+The red regions represent positive function values.
+
+The light neutral color corresponds to the zero reference.
+
+The dashed diagonal lines identify the analytical zero set.
+
+These lines provide a geometric representation of the reference condition independently of the color progression.
+
+The figure is an analytical illustration, not a statistical estimate or simulation result.
+
+### Comparing sequential and diverging representations
+
+A numerical quantity may sometimes be represented using either a sequential or a diverging scale.
+
+The scientific objective determines which representation is more informative.
+
+Consider the logistic probability surface introduced earlier.
+
+Suppose that the scientific objective is to identify predictor configurations for which the probability is above or below one half.
+
+The reference value is then
+
+$$
+p_0=0.5.
+$$
+
+For the specified logistic function,
+
+$$
+p(x_1,x_2)=0.5
+\quad\Longleftrightarrow\quad
+x_1+x_2=0.
+$$
+
+A diverging scale centered at one
+half can emphasize this reference
+condition.
+
+```{r}
+#| label: fig-sequential-diverging-comparison
+#| fig-cap: "Sequential and diverging representations of the same logistic probability surface. The diverging representation uses the scientifically specified reference probability of 0.5."
+#| fig-subcap:
+#|   - "Sequential representation of numerical magnitude."
+#|   - "Diverging representation around a probability of 0.5."
+#| fig-alt:
+#|   - "A light-to-dark blue probability surface showing increasing probability from the lower-left to the upper-right region."
+#|   - "The same probability surface represented by blue below 0.5 and red above 0.5. A dashed diagonal line identifies the reference probability."
+#| layout-ncol: 2
+#| fig-width: 5.8
+#| fig-height: 4.8
+
+probability_base <- ggplot(
+  probability_grid,
+  aes(
+    x = x1,
+    y = x2,
+    fill = probability
+  )
+) +
+  geom_raster() +
+  coord_equal() +
+  labs(
+    x = expression(x[1]),
+    y = expression(x[2])
+  ) +
+  theme_scientivis("compact") +
+  theme(
+    legend.position = "right"
+  )
+
+probability_base +
+  scale_fill_scientivis(
+    palette = "sequential",
+    name = "Probability"
+  )
+
+probability_base +
+  geom_abline(
+    slope = -1,
+    intercept = 0,
+    colour = "#333333",
+    linetype = "dashed",
+    linewidth = 0.5
+  ) +
+  scale_fill_scientivis(
+    palette = "diverging",
+    midpoint = 0.5,
+    name = "Probability"
+  )
+```
+
+Both figures represent the same numerical probability values.
+
+The sequential representation emphasizes the overall ordering of probabilities.
+
+The diverging representation emphasizes their positions relative to the specified reference probability.
+
+The second representation additionally includes the analytical reference boundary.
+
+The choice of palette changes the visual emphasis rather than the underlying probability function.
+
+### Midpoints and asymmetric numerical ranges
+
+The numerical midpoint need not coincide with the center of the observed numerical range.
+
+For example, suppose that signed deviations range from minus one to four, while zero remains the scientifically relevant reference.
+
+The midpoint is still zero.
+
+The underlying ggplot2 diverging scale rescales values around the specified midpoint using the largest distance from that midpoint to the scale limits.
+
+For a numerical range $[L,U]$ containing midpoint $m$, define
+
+$$
+D=\max\{|L-m|,|U-m|\}.
+$$
+
+When $D>0$, the corresponding
+midpoint-centered rescaling can
+be expressed as
+
+$$
+u(z)
+=
+\frac{1}{2}
++
+\frac{z-m}{2D}.
+$$
+
+In particular,
+
+$$
+u(m)=\frac{1}{2}.
+$$
+
+For the illustrative range
+$[-1,4]$ and midpoint $m=0$,
+
+$$
+D=4.
+$$
+
+The numerical endpoints are
+therefore mapped to
+
+$$
+u(-1)=0.375,
+\qquad
+u(4)=1.
+$$
+
+The shorter negative range
+occupies a smaller portion
+of the complete color progression.
+
+It need not reach the deepest negative anchor color.
+
+This behavior preserves a common numerical distance scale around the specified midpoint.
+
+The equation describes the midpoint-centered rescaling, not the subsequent interpolation of RGB colors.
+
+### Reference values and statistical inference
+
+A diverging color scale can make positive and negative estimates visually prominent.
+
+However, the sign of an estimate does not establish whether it differs statistically from a reference value.
+
+For example, a positive estimated effect may possess a confidence interval containing zero.
+
+Similarly, a negative prediction error does not automatically indicate a scientifically important discrepancy.
+
+Diverging colors represent the specified numerical values.
+
+They do not automatically represent hypothesis-test decisions, statistical significance, or inferential certainty.
+
+When uncertainty is relevant, it must be represented or reported through appropriate scientific quantities.
+
+### Continuous scales and comparability across figures
+
+Continuous color scales are ordinarily trained using the numerical values supplied to each graphical representation.
+
+Consequently, two figures using the same named continuous palette may associate different colors with the same numerical value when their scale ranges differ.
+
+This distinction is important when comparing response surfaces across experimental scenarios.
+
+When direct comparison is required, a common numerical color-scale domain should be established.
+
+The current ScientiVis convenience scale interfaces do not expose a `limits` argument.
+
+A common numerical domain can instead be specified through the underlying ggplot2 scale interface using ScientiVis palette anchors.
+
+For example:
+
+```{r}
+#| eval: false
+
+scale_fill_gradientn(
+  colours = scientivis_palette(
+    "sequential"
+  ),
+  limits = c(0, 1),
+  name = "Probability"
+)
+```
+
+For a signed quantity with a common range from minus four to four:
+
+```{r}
+#| eval: false
+
+signed_anchors <- scientivis_palette(
+  "diverging"
+)
+
+scale_fill_gradient2(
+  low = signed_anchors[1],
+  mid = signed_anchors[2],
+  high = signed_anchors[3],
+  midpoint = 0,
+  limits = c(-4, 4),
+  name = "Signed value"
+)
+```
+
+These examples use ordinary ggplot2 scale constructors with ScientiVis palette anchors.
+
+They should not be confused with additional arguments to the ScientiVis convenience interfaces.
+
+The common domain should be chosen to accommodate the scientific values intended for comparison.
+
+Unintended exclusion or missing-color representation of out-of-range values should be avoided.
+
+### Missing values in continuous color scales
+
+The continuous ScientiVis scale interfaces also provide a `na.value` argument.
+
+For example:
+
+```{r}
+#| eval: false
+
+scale_fill_scientivis(
+  palette = "diverging",
+  midpoint = 0,
+  na.value = "#777777",
+  name = "Signed deviation"
+)
+```
+
+The missing-value color provides a graphical specification for missing scale values.
+
+It does not estimate or impute missing scientific quantities.
+
+Researchers should ensure that missing regions cannot be mistaken for scientifically meaningful neutral or reference values.
+
+This is especially important in response surfaces, spatial representations, and numerical diagnostic graphics.
+
+## Consistent graphical encodings
+
+Scientific investigations frequently produce multiple graphical representations involving the same experimental treatments, biological groups, statistical methods, or population categories.
+
+Maintaining recognizable graphical identities across these representations can improve visual coherence and reduce ambiguity.
+
+ScientiVis provides a coordinated encoding interface for assigning colors, point shapes, and line types to scientific categories.
+
+### Graphical encodings as mappings
+
+Let
+
+$$
+\mathcal{G}=\{g_1,\ldots,g_K\}
+$$
+
+denote a collection of scientific category
+identities.
+
+A categorical color encoding establishes a mapping
+
+$$
+c:\mathcal{G}\longrightarrow\mathcal{C},
+$$
+
+where $\mathcal{C}$ denotes a collection
+of graphical colors.
+
+Similarly, point-shape and line-type encodings establish mappings
+
+$$
+s:\mathcal{G}\longrightarrow\mathcal{S},
+$$
+
+and
+
+$$
+\ell:\mathcal{G}\longrightarrow\mathcal{L}.
+$$
+
+A coordinated graphical identity can
+therefore be represented as
+
+$$
+E(g)=\{c(g),s(g),\ell(g)\}.
+$$
+
+The components of this identity may be
+used together or separately according
+to the scientific purpose of a figure.
+
+For example, point shapes are relevant to scatterplots, whereas line types are particularly useful for trajectories.
+
+The scientific category retains its identity even when the graphical representation changes.
+
+### The ScientiVis encoding interface
+
+The `scientivis_encodings()` function provides a common interface for constructing coordinated category encodings.
+
+```{r}
+args(scientivis_encodings)
+```
+
+The `keys` argument identifies the scientific categories.
+
+The `palette` argument identifies the categorical color palette.
+
+Consider six illustrative statistical methods.
+
+```{r}
+encoding_methods <- paste(
+  "Method",
+  LETTERS[1:6]
+)
+
+method_encodings <- scientivis_encodings(
+  keys = encoding_methods,
+  palette = "extended"
+)
+
+method_encodings
+```
+
+The returned object contains three named vectors:
+
+- `colour`.
+- `shape`.
+- `linetype`.
+
+The names of each vector correspond to the supplied scientific identities.
+
+The values specify the graphical properties assigned to those identities.
+
+### Examining the coordinated assignments
+
+The encoding vectors can be combined into a single descriptive table.
+
+```{r}
+encoding_table <- data.frame(
+  method = names(
+    method_encodings$colour
+  ),
+  colour = unname(
+    method_encodings$colour
+  ),
+  shape = unname(
+    method_encodings$shape
+  ),
+  linetype = unname(
+    method_encodings$linetype
+  )
+)
+```
+
+```{r}
+#| label: tbl-coordinated-encodings
+#| tbl-cap: "Coordinated graphical encodings for six illustrative statistical methods using the extended ScientiVis palette."
+#| echo: false
+
+knitr::kable(
+  encoding_table,
+  col.names = c(
+    "Scientific identity",
+    "Color",
+    "Point shape",
+    "Line type"
+  )
+)
+```
+
+Each scientific identity receives a coordinated collection of graphical properties.
+
+The assignments follow the order of the supplied keys.
+
+The function does not inspect the scientific data or optimize the encodings according to their observed distribution.
+
+### Visualizing the graphical encodings
+
+The following graphical reference displays the six coordinated encoding combinations.
+
+```{r}
+encoding_reference <- expand.grid(
+  method = encoding_methods,
+  position = c(1, 5)
+)
+
+encoding_reference$method <- factor(
+  encoding_reference$method,
+  levels = encoding_methods
+)
+
+encoding_reference$location <-
+  7 - as.integer(
+    encoding_reference$method
+  )
+```
+
+```{r}
+#| label: fig-coordinated-encoding-reference
+#| fig-cap: "Visual reference for the six coordinated color, point-shape, and line-type assignments of the extended ScientiVis palette."
+#| fig-alt: "Six horizontal line segments representing Methods A through F. Each method has a different color, line pattern, and point symbol, including circles, triangles, squares, diamonds, plus signs, and crossed squares."
+#| fig-width: 7
+#| fig-height: 4.5
+
+ggplot(
+  encoding_reference,
+  aes(
+    x = position,
+    y = location,
+    colour = method,
+    shape = method,
+    linetype = method,
+    group = method
+  )
+) +
+  geom_line(
+    linewidth = 1
+  ) +
+  geom_point(
+    size = 3.8
+  ) +
+  scale_colour_manual(
+    values = method_encodings$colour
+  ) +
+  scale_shape_manual(
+    values = method_encodings$shape
+  ) +
+  scale_linetype_manual(
+    values = method_encodings$linetype
+  ) +
+  scale_x_continuous(
+    breaks = NULL
+  ) +
+  scale_y_continuous(
+    breaks = 6:1,
+    labels = encoding_methods
+  ) +
+  labs(
+    title = "Coordinated graphical encodings",
+    x = NULL,
+    y = NULL
+  ) +
+  theme_scientivis("compact") +
+  theme(
+    legend.position = "none",
+    axis.line = element_blank(),
+    axis.ticks = element_blank()
+  )
+```
+
+This representation provides a graphical reference for the actual encoding assignments.
+
+It does not represent observed scientific measurements.
+
+### Redundant graphical encodings
+
+Redundant encoding occurs when the same scientific variable is represented through more than one graphical property.
+
+For example, a scientific method may be distinguished through both color and point shape.
+
+This redundancy can be useful when one graphical property becomes difficult to distinguish.
+
+Consider two categories with similar colors.
+
+Distinct point shapes may provide additional information that helps distinguish their identities.
+
+Similarly, distinct line types may help differentiate trajectories when the figure is reproduced in grayscale.
+
+Redundant encoding does not imply that the scientific variable has been measured more than once.
+
+It means that the same scientific information is communicated through multiple graphical properties.
+
+However, the presence of multiple encodings does not guarantee that all categories will remain distinguishable under every viewing condition.
+
+### An illustrative longitudinal example
+
+Consider three illustrative experimental methods observed over six measurement occasions.
+
+We define deterministic response trajectories for the purpose of demonstrating graphical encodings.
+
+```{r}
+trajectory_keys <- c(
+  "Method A",
+  "Method B",
+  "Method C"
+)
+
+encoding_trajectory <- expand.grid(
+  time = 0:5,
+  method = trajectory_keys
+)
+
+encoding_trajectory$method <- factor(
+  encoding_trajectory$method,
+  levels = trajectory_keys
+)
+
+encoding_trajectory$response <- with(
+  encoding_trajectory,
+  ifelse(
+    method == "Method A",
+    2 + 0.8 * time,
+    ifelse(
+      method == "Method B",
+      2.5 + 0.45 * time,
+      3 + 0.15 * time
+    )
+  )
+)
+
+trajectory_encodings <- scientivis_encodings(
+  keys = trajectory_keys,
+  palette = "extended"
+)
+```
+
+The three response trajectories are
+
+$$
+\begin{aligned}
+y_A(t)&=2+0.8t,\\
+y_B(t)&=2.5+0.45t,\\
+y_C(t)&=3+0.15t.
+\end{aligned}
+$$
+
+These relationships are analytical
+illustrations rather than fitted
+models or observed experimental
+results.
+
+### Color-only and coordinated representations
+
+We first construct a common graphical specification.
+
+```{r}
+encoding_trajectory_base <- ggplot(
+  encoding_trajectory,
+  aes(
+    x = time,
+    y = response,
+    group = method
+  )
+) +
+  scale_x_continuous(
+    breaks = 0:5
+  ) +
+  labs(
+    x = "Measurement occasion",
+    y = "Illustrative response",
+    colour = "Method",
+    shape = "Method",
+    linetype = "Method"
+  ) +
+  theme_scientivis("compact")
+```
+
+The following comparison examines color-only and coordinated graphical encodings.
+
+```{r}
+#| label: fig-redundant-trajectory-encodings
+#| fig-cap: "Comparison of color-only and coordinated color, point-shape, and line-type encodings for identical analytical response trajectories."
+#| fig-subcap:
+#|   - "Color-only encoding."
+#|   - "Coordinated graphical encoding."
+#| fig-alt:
+#|   - "Three rising and crossing response trajectories distinguished by blue, orange, and teal colors, using identical solid lines and circular point symbols."
+#|   - "The same trajectories with distinct colors, point shapes, and line patterns. Method identities can be distinguished through more than color alone."
+#| layout-ncol: 2
+#| fig-width: 6
+#| fig-height: 4.5
+
+encoding_trajectory_base +
+  geom_line(
+    aes(colour = method),
+    linewidth = 0.9
+  ) +
+  geom_point(
+    aes(colour = method),
+    size = 2.8
+  ) +
+  scale_colour_manual(
+    values = trajectory_encodings$colour
+  )
+
+encoding_trajectory_base +
+  geom_line(
+    aes(
+      colour = method,
+      linetype = method
+    ),
+    linewidth = 0.9
+  ) +
+  geom_point(
+    aes(
+      colour = method,
+      shape = method
+    ),
+    size = 3
+  ) +
+  scale_colour_manual(
+    values = trajectory_encodings$colour
+  ) +
+  scale_shape_manual(
+    values = trajectory_encodings$shape
+  ) +
+  scale_linetype_manual(
+    values = trajectory_encodings$linetype
+  )
+```
+
+Both representations contain the same response values and trajectory groupings.
+
+The first representation distinguishes method identities through color alone.
+
+The second representation additionally assigns different point shapes and line types.
+
+The second approach provides alternative graphical information for identifying the methods.
+
+The effectiveness of this redundancy depends on graphical dimensions, line widths, point sizes, and the intended viewing environment.
+
+### Preserving identity across graphical forms
+
+A scientific investigation may represent the same methods through different types of graphics.
+
+For example, one figure may display method-specific trajectories, while another displays estimates and confidence intervals.
+
+The same encoding registry can be used for both representations.
+
+To illustrate this approach, we construct a small collection of hypothetical estimation results.
+
+```{r}
+encoding_estimates <- data.frame(
+  method = factor(
+    trajectory_keys,
+    levels = trajectory_keys
+  ),
+  estimate = c(
+    1.20, 0.85, 0.40
+  ),
+  lower = c(
+    0.85, 0.30, -0.10
+  ),
+  upper = c(
+    1.55, 1.40, 0.90
+  )
+)
+```
+
+The values are supplied directly for graphical illustration.
+
+They are not estimates or confidence limits obtained from the preceding deterministic trajectories.
+
+```{r}
+#| label: fig-consistent-estimation-encodings
+#| fig-cap: "Hypothetical method-specific estimates and uncertainty intervals using the same scientific identity encodings as the trajectory representation."
+#| fig-alt: "Three estimated effects and their horizontal intervals. Method A uses a blue circle, Method B an orange triangle, and Method C a teal square. The interval for Method C crosses the zero reference line."
+#| fig-width: 6.5
+#| fig-height: 4.4
+
+ggplot(
+  encoding_estimates,
+  aes(
+    x = estimate,
+    y = method,
+    colour = method,
+    shape = method
+  )
+) +
+  geom_vline(
+    xintercept = 0,
+    linetype = "dashed",
+    colour = "grey55"
+  ) +
+  geom_segment(
+    aes(
+      x = lower,
+      xend = upper,
+      yend = method
+    ),
+    linewidth = 1
+  ) +
+  geom_point(
+    size = 3.5
+  ) +
+  scale_colour_manual(
+    values = trajectory_encodings$colour
+  ) +
+  scale_shape_manual(
+    values = trajectory_encodings$shape
+  ) +
+  labs(
+    title = "Illustrative method comparison",
+    x = "Hypothetical estimated effect",
+    y = NULL
+  ) +
+  theme_scientivis("compact") +
+  theme(
+    legend.position = "none"
+  )
+```
+
+The trajectory and estimation representations communicate different scientific quantities.
+
+Nevertheless, each method retains its original color and point-shape identity.
+
+The graphical properties are reused without implying that the two figures contain equivalent scientific results.
+
+### Preserving identities under reordering
+
+The `scientivis_encodings()` function assigns graphical properties according to the supplied key order.
+
+For example:
+
+```{r}
+ordered_encodings <- scientivis_encodings(
+  keys = c("A", "B", "C"),
+  palette = "extended"
+)
+
+reversed_encodings <- scientivis_encodings(
+  keys = c("C", "B", "A"),
+  palette = "extended"
+)
+
+ordered_encodings$colour
+
+reversed_encodings$colour
+```
+
+The two calls supply the same collection of identities in different orders.
+
+However, they do not necessarily produce the same identity-to-color assignments.
+
+This occurs because the colors, shapes, and line types are assigned in their stored order.
+
+For consistent graphical communication, the encoding registry should be constructed once using the complete intended category specification.
+
+The resulting named vectors can then be reused when the observations or category display orders change.
+
+### Preserving identities under subsetting
+
+Suppose that a subsequent analysis excludes Method A.
+
+The remaining identities are
+
+```{r}
+retained_methods <- c(
+  "Method B",
+  "Method C"
+)
+```
+
+Their original encodings can be obtained by subsetting the named vectors.
+
+```{r}
+retained_encodings <- lapply(
+  trajectory_encodings,
+  function(x) {
+    x[retained_methods]
+  }
+)
+
+retained_encodings
+```
+
+This procedure preserves the original associations between method identities and graphical properties.
+
+It differs from independently calling `scientivis_encodings()` using only the retained methods.
+
+For example:
+
+```{r}
+reassigned_encodings <- scientivis_encodings(
+  keys = retained_methods,
+  palette = "extended"
+)
+
+reassigned_encodings
+```
+
+The latter procedure assigns the first and second palette colors, shapes, and line types to the remaining methods.
+
+Those assignments need not correspond to their original graphical identities.
+
+### Verifying encoding preservation
+
+The named encoding vectors allow their consistency to be examined using ordinary R operations.
+
+For example:
+
+```{r}
+stopifnot(
+  identical(
+    retained_encodings$colour,
+    trajectory_encodings$colour[
+      retained_methods
+    ]
+  ),
+  identical(
+    retained_encodings$shape,
+    trajectory_encodings$shape[
+      retained_methods
+    ]
+  ),
+  identical(
+    retained_encodings$linetype,
+    trajectory_encodings$linetype[
+      retained_methods
+    ]
+  )
+)
+```
+
+These assertions verify that the retained encoding specifications match the corresponding original assignments.
+
+They do not independently verify that every rendered graphical layer uses those specifications correctly.
+
+The distinction between verifying declared graphical specifications and auditing scientific representations is examined in Chapter 5.
+
+### Adapting encodings for grayscale presentation
+
+A figure may need to be reproduced without color.
+
+In such circumstances, point shapes and line types can retain important categorical information.
+
+We construct a monochrome-oriented representation of the same three analytical trajectories.
+
+```{r}
+gray_trajectory_encodings <-
+  scientivis_encodings(
+    keys = trajectory_keys,
+    palette = "monochrome"
+  )
+```
+
+```{r}
+#| label: fig-grayscale-trajectory-encodings
+#| fig-cap: "Grayscale-oriented representation of the analytical response trajectories using coordinated point shapes and line types."
+#| fig-alt: "Three rising trajectories represented using different shades of gray. Circles, triangles, squares, and distinct line patterns distinguish the three methods without relying on chromatic color differences."
+#| fig-width: 6.5
+#| fig-height: 4.5
+
+encoding_trajectory_base +
+  geom_line(
+    aes(
+      colour = method,
+      linetype = method
+    ),
+    linewidth = 1
+  ) +
+  geom_point(
+    aes(
+      colour = method,
+      shape = method
+    ),
+    size = 3.4
+  ) +
+  scale_colour_manual(
+    values = gray_trajectory_encodings$colour
+  ) +
+  scale_shape_manual(
+    values = gray_trajectory_encodings$shape
+  ) +
+  scale_linetype_manual(
+    values = gray_trajectory_encodings$linetype
+  ) +
+  theme_scientivis(
+    layout = "compact",
+    appearance = "monochrome"
+  )
+```
+
+The color values differ from those used in the extended categorical palette.
+
+However, the point-shape and line-type identities remain unchanged because the same complete key vector is used.
+
+This example illustrates an intentional adaptation of the graphical color encoding while preserving other identifying properties.
+
+It should not be interpreted as exact equality of all graphical encodings.
+
+### Encoding constraints
+
+The `scientivis_encodings()` interface requires valid scientific category keys.
+
+The supplied keys must form a nonempty character vector with unique, nonmissing, and nonblank identities.
+
+For example, duplicate category identities are rejected.
+
+```{r}
+tryCatch(
+  scientivis_encodings(
+    keys = c(
+      "Method A",
+      "Method A"
+    )
+  ),
+  error = function(e) {
+    conditionMessage(e)
+  }
+)
+```
+
+The number of keys must also remain within the capacity of the selected categorical palette.
+
+For example:
+
+```{r}
+tryCatch(
+  scientivis_encodings(
+    keys = paste(
+      "Method",
+      LETTERS[1:5]
+    ),
+    palette = "classic"
+  ),
+  error = function(e) {
+    conditionMessage(e)
+  }
+)
+```
+
+The classic palette supports at most four identities.
+
+The extended and dark palettes support up to six identities.
+
+The monochrome palette supports up to four identities.
+
+The function does not accept sequential or diverging palettes for categorical encodings.
+
+These constraints encourage explicit specification of the intended scientific category structure.
+
+They do not guarantee that the supplied identities constitute a scientifically appropriate categorization.
+
+### Organizing an encoding registry
+
+For a larger scientific project, it may be useful to preserve the category assignments in a dedicated object.
+
+For example:
+
+```{r}
+scientific_encoding_registry <- list(
+  keys = trajectory_keys,
+  palette = "extended",
+  encodings = trajectory_encodings
+)
+```
+
+The registry records the complete category specification and the corresponding graphical properties.
+
+It is an ordinary user-defined R object rather than a separate ScientiVis result class.
+
+The registry may be reused throughout the project to construct consistent graphical scales.
+
+```{r}
+#| eval: false
+
+scale_colour_manual(
+  values =
+    scientific_encoding_registry$
+    encodings$colour
+)
+```
+
+For long-term reproducibility, the code defining the scientific identities and their encodings should be retained alongside the analytical workflow.
+
+## Typography, contrast, and accessibility
+
+The scientific information contained in a figure must be sufficiently visible and interpretable to its intended audience.
+
+Typography, graphical contrast, point sizes, line widths, spacing, and graphical encodings all contribute to this objective.
+
+An effective scientific figure should therefore be evaluated not only according to the quantities it represents, but also according to the conditions under which those quantities will be interpreted.
+
+### Typography and informational hierarchy
+
+Typography refers to the selection and organization of textual elements within a graphical representation.
+
+Scientific figures commonly contain several types of text:
+
+- Plot titles and subtitles.
+- Axis titles and numerical tick labels.
+- Legend titles and category labels.
+- Mathematical annotations.
+- Figure captions and source information.
+
+These elements perform different communication functions and need not receive equal visual prominence.
+
+A plot title may introduce the scientific subject, whereas numerical tick labels provide supporting positional information.
+
+Typographic hierarchy establishes a coordinated relationship among these textual components.
+
+Excessively large titles may compete with the scientific content.
+
+Conversely, excessively small axis labels or legend text may make a scientifically correct figure difficult to interpret.
+
+### Base typography in ScientiVis
+
+The `theme_scientivis()` interface provides two principal base typography arguments:
+
+- `base_size`.
+- `base_family`.
+
+For example:
+
+```{r}
+#| eval: false
+
+theme_scientivis(
+  layout = "compact",
+  base_size = 11,
+  base_family = "sans"
+)
+```
+
+The base text size is specified in points.
+
+Individual theme elements may use different sizes derived from this base value.
+
+Let $b$ denote the base text size.
+
+A layout-specific title size may be expressed as
+
+$$
+T_j(b)=a_jb,
+$$
+
+where $a_j$ is the title-size multiplier for
+layout $j$.
+
+The current ScientiVis implementation uses different title-size multipliers for the six theme layouts.
+
+These values can be examined directly through the corresponding theme objects.
+
+```{r}
+typography_base_size <- 11
+
+typography_table <- do.call(
+  rbind,
+  lapply(
+    scientivis_themes(),
+    function(layout) {
+      th <- theme_scientivis(
+        layout = layout,
+        base_size = typography_base_size
+      )
+
+      data.frame(
+        layout = layout,
+        base_size = typography_base_size,
+        title_size = th$plot.title$size,
+        multiplier =
+          th$plot.title$size /
+          typography_base_size
+      )
+    }
+  )
+)
+```
+
+```{r}
+#| label: tbl-theme-typography
+#| tbl-cap: "Title-size specifications for the six ScientiVis layouts at a common base text size of 11 points."
+#| echo: false
+
+knitr::kable(
+  typography_table,
+  digits = 2,
+  col.names = c(
+    "Layout",
+    "Base size (pt)",
+    "Title size (pt)",
+    "Multiplier"
+  )
+)
+```
+
+The title-size specifications illustrate that a common base size does not imply identical typography across layouts.
+
+Other graphical text elements may also inherit or modify the base typography according to the theme specification.
+
+### Comparing typography configurations
+
+Consider the common vehicle figure constructed in Section 3.3.
+
+The following comparison holds the scientific graphical object, theme layout, and appearance constant while varying the base text size.
+
+```{r}
+#| label: fig-base-typography-comparison
+#| fig-cap: "Effect of changing the ScientiVis base text size while preserving the graphical specification and physical figure dimensions."
+#| fig-subcap:
+#|   - "Base text size of 9 points."
+#|   - "Base text size of 12 points."
+#|   - "Base text size of 16 points."
+#| fig-alt:
+#|   - "Vehicle measurements displayed with compact typography and relatively small labels."
+#|   - "The same vehicle measurements displayed with intermediate text sizes."
+#|   - "The same measurements displayed with larger typography, occupying more of the available figure area."
+#| layout-ncol: 1
+#| fig-width: 6
+#| fig-height: 4.2
+#| echo: false
+
+appearance_base +
+  theme_scientivis(
+    layout = "compact",
+    base_size = 9
+  )
+
+appearance_base +
+  theme_scientivis(
+    layout = "compact",
+    base_size = 12
+  )
+
+appearance_base +
+  theme_scientivis(
+    layout = "compact",
+    base_size = 16
+  )
+```
+
+The scientific observations remain unchanged.
+
+Increasing the base text size may improve the visibility of individual textual elements.
+
+However, at fixed physical dimensions, larger text also occupies more of the available graphical area.
+
+Typography should therefore be selected jointly with figure dimensions, label lengths, legend organization, and the intended publication environment.
+
+### Font families
+
+The `base_family` argument establishes the underlying font-family specification.
+
+Generic font families provide a convenient starting point for portable graphical code.
+
+For example:
+
+```{r}
+#| eval: false
+
+theme_scientivis(
+  layout = "compact",
+  base_family = "serif"
+)
+```
+
+Common generic font-family specifications include `"sans"`, `"serif"`, and `"mono"`.
+
+The actual fonts selected for rendering may differ across operating systems and graphics devices.
+
+A font-family specification does not guarantee that a particular named font is installed or embedded in an exported document.
+
+Font portability should therefore be examined using the final graphical artifact.
+
+### Graphical contrast
+
+Graphical contrast concerns the visual distinction between a graphical element and its surrounding environment.
+
+Examples include the contrast between:
+
+- Text and its background.
+- Observations and the graphical panel.
+- Reference lines and the underlying surface.
+- Adjacent colored graphical regions.
+- Scientific categories represented by
+  different colors.
+
+Contrast can be influenced by color, relative luminance, transparency, graphical size, spatial arrangement, and surrounding graphical elements.
+
+A hexadecimal color specification alone does not establish whether a graphical element will be sufficiently visible.
+
+### RGB color representation
+
+A hexadecimal RGB color specification contains three components corresponding to red, green, and blue.
+
+For example, the ScientiVis extended palette begins with the color
+
+`#176B91`.
+
+Each component is represented by two hexadecimal digits.
+
+The corresponding integer RGB values can be obtained in R.
+
+```{r}
+grDevices::col2rgb("#176B91")
+```
+
+For mathematical calculations, the components may be normalized to the interval $[0,1]$.
+
+If the integer RGB values are $(R,G,B)$, define
+
+$$
+r=\frac{R}{255},
+\qquad
+g=\frac{G}{255},
+\qquad
+b=\frac{B}{255}.
+$$
+
+However, these normalized sRGB
+components do not represent linear
+light intensities.
+
+A nonlinear transformation is required before calculating relative luminance.
+
+### Relative luminance
+
+The calculation follows the WCAG 2.2 sRGB relative-luminance definition [@wcag22].
+
+For a normalized sRGB component $u\in[0,1]$, define its linearized value by
+
+$$
+f(u)=
+\begin{cases}
+u/12.92,
+& u\leq 0.04045,\\[4pt]
+\left(
+\frac{u+0.055}{1.055}
+\right)^{2.4},
+& u>0.04045.
+\end{cases}
+$$
+
+The relative luminance of an sRGB
+color is then
+
+$$
+L=
+0.2126f(r)
++
+0.7152f(g)
++
+0.0722f(b).
+$$
+
+The resulting luminance lies
+between zero and one.
+
+Black has relative luminance zero, while white has relative luminance one.
+
+The unequal coefficients account for the different contributions of the linearized color components to relative luminance.
+
+This calculation is used by the current ScientiVis palette diagnostic implementation.
+
+For instructional purposes, we implement the calculation directly using ordinary R operations.
+
+```{r}
+relative_luminance <- function(colours) {
+  rgb <- t(
+    grDevices::col2rgb(colours)
+  ) / 255
+
+  linear_rgb <- ifelse(
+    rgb <= 0.04045,
+    rgb / 12.92,
+    ((rgb + 0.055) / 1.055)^2.4
+  )
+
+  as.numeric(
+    linear_rgb %*%
+      c(0.2126, 0.7152, 0.0722)
+  )
+}
+```
+
+This is an instructional function, not an exported ScientiVis interface.
+
+We can examine the relative luminance of several illustrative colors.
+
+```{r}
+luminance_examples <- c(
+  "#000000",
+  "#FFFFFF",
+  "#176B91",
+  "#B84A00",
+  "#16867D"
+)
+
+data.frame(
+  colour = luminance_examples,
+  luminance = relative_luminance(
+    luminance_examples
+  )
+)
+```
+
+Relative luminance provides a numerical description of the lightness-related properties of an opaque sRGB color under this definition.
+
+Colors with similar relative luminance may nevertheless possess substantially different hues.
+
+Relative luminance alone does not establish how easily two scientific categories can be distinguished.
+
+### Contrast ratios
+
+Let $L_1$ and $L_2$ denote the relative luminances of two opaque colors.
+
+Their contrast ratio is defined as
+
+$$
+C(L_1,L_2)
+=
+\frac{
+\max(L_1,L_2)+0.05
+}{
+\min(L_1,L_2)+0.05
+}.
+$$
+
+The contrast ratio is symmetric:
+
+$$
+C(L_1,L_2)=C(L_2,L_1).
+$$
+
+It also satisfies
+
+$$
+1\leq C(L_1,L_2)\leq 21.
+$$
+
+The minimum occurs when the two
+relative luminances are equal.
+
+The maximum occurs for the contrast between black and white.
+
+A ratio of one does not imply that the two colors have identical RGB values.
+
+Different colors can have identical relative luminance while differing in hue.
+
+The contrast calculation can be implemented as follows.
+
+```{r}
+colour_contrast <- function(
+  foreground,
+  background
+) {
+  foreground_luminance <-
+    relative_luminance(foreground)
+
+  background_luminance <-
+    relative_luminance(background)
+
+  (
+    pmax(
+      foreground_luminance,
+      background_luminance
+    ) + 0.05
+  ) /
+    (
+      pmin(
+        foreground_luminance,
+        background_luminance
+      ) + 0.05
+    )
+}
+```
+
+The two instructional functions reproduce the mathematical luminance and contrast definitions used by the ScientiVis diagnostic implementation.
+
+We can verify the limiting cases.
+
+```{r}
+stopifnot(
+  isTRUE(
+    all.equal(
+      relative_luminance("#000000"),
+      0
+    )
+  ),
+  isTRUE(
+    all.equal(
+      relative_luminance("#FFFFFF"),
+      1
+    )
+  ),
+  isTRUE(
+    all.equal(
+      colour_contrast(
+        "#000000",
+        "#FFFFFF"
+      ),
+      21
+    )
+  ),
+  isTRUE(
+    all.equal(
+      colour_contrast(
+        "#777777",
+        "#777777"
+      ),
+      1
+    )
+  )
+)
+```
+
+These calculations verify selected mathematical properties of the instructional implementation.
+
+They do not establish the accessibility of a complete graphical representation.
+
+### Background-dependent contrast
+
+A graphical color may have a different contrast ratio against different backgrounds.
+
+We illustrate this principle using the complete extended palette.
+
+```{r}
+contrast_colours <- scientivis_palette(
+  "extended"
+)
+
+contrast_backgrounds <- c(
+  White = "#FFFFFF",
+  Dark = "#181A1D"
+)
+
+contrast_example <- do.call(
+  rbind,
+  lapply(
+    names(contrast_backgrounds),
+    function(bg) {
+      data.frame(
+        colour = contrast_colours,
+        background = bg,
+        ratio = colour_contrast(
+          contrast_colours,
+          contrast_backgrounds[[bg]]
+        )
+      )
+    }
+  )
+)
+
+contrast_example$colour <- factor(
+  contrast_example$colour,
+  levels = contrast_colours
+)
+
+contrast_example$background <- factor(
+  contrast_example$background,
+  levels = c("White", "Dark")
+)
+```
+
+```{r}
+#| label: fig-background-contrast
+#| fig-cap: "Relative luminance contrast ratios of the six extended-palette colors against white and dark uniform backgrounds. The dashed line identifies an illustrative contrast floor of three."
+#| fig-alt: "Grouped bar chart comparing contrast ratios for six colors against white and dark backgrounds. Some colors have greater contrast against white, while others have greater contrast against the dark background. A horizontal dashed line marks a ratio of three."
+#| fig-width: 7
+#| fig-height: 4.8
+
+ggplot(
+  contrast_example,
+  aes(
+    x = colour,
+    y = ratio,
+    fill = background
+  )
+) +
+  geom_col(
+    position = position_dodge(
+      width = 0.8
+    ),
+    width = 0.7,
+    colour = "#555555",
+    linewidth = 0.3
+  ) +
+  geom_hline(
+    yintercept = 3,
+    linetype = "dashed",
+    colour = "#333333"
+  ) +
+  scale_fill_manual(
+    values = contrast_backgrounds
+  ) +
+  labs(
+    title = "Contrast depends on background",
+    x = "Extended-palette color",
+    y = "Contrast ratio",
+    fill = "Background"
+  ) +
+  theme_scientivis("compact") +
+  theme(
+    axis.text.x = element_text(
+      angle = 30,
+      hjust = 1
+    )
+  )
+```
+
+The represented color values remain unchanged across the two background calculations.
+
+The differences arise from their relationships with the respective background luminances.
+
+The horizontal reference line provides an illustrative numerical criterion.
+
+A ratio exceeding this threshold does not, by itself, establish accessibility for the corresponding graphical element.
+
+### Contrast thresholds and their interpretation
+
+Contrast thresholds provide numerical reference criteria for evaluating selected foreground-background combinations.
+
+The Web Content Accessibility Guidelines distinguish among different kinds of graphical and textual information [@wcag22].
+
+For example, commonly referenced WCAG Level AA thresholds include 4.5:1 for ordinary text, 3:1 for qualifying large text, and 3:1 for applicable non-text graphical information, subject to the relevant definitions and exceptions.
+
+These criteria should be interpreted in their intended accessibility context.
+
+A scientific figure may contain several overlapping graphical elements, partially transparent marks, gradients, and annotations.
+
+A contrast ratio calculated for an opaque color against a uniform background does not necessarily describe the effective contrast of these rendered elements.
+
+ScientiVis uses a default contrast floor of three in its palette diagnostic interface.
+
+This is a configurable descriptive criterion rather than a declaration of WCAG compliance.
+
+The diagnostic interface is examined in the following section.
+
+### Contrast and graphical transparency
+
+Many scientific graphical representations use transparency to reduce the visual consequences of overplotting.
+
+The `alpha` graphical property controls opacity.
+
+For example:
+
+```{r}
+#| eval: false
+
+geom_point(
+  colour = "#176B91",
+  alpha = 0.35
+)
+```
+
+The visible appearance of a partially transparent point depends on its background and the rendering procedure.
+
+The original opaque color specification is therefore insufficient to characterize the effective contrast.
+
+Overlapping transparent points may also produce local changes in graphical appearance.
+
+The researcher should examine the rendered graphical marks, rather than relying exclusively on contrast calculations for their original opaque colors.
+
+### Graphical size and visual discrimination
+
+Point size and line width influence the visibility of scientific information.
+
+A color may be distinguishable when presented as a large swatch but difficult to identify when represented by a small point or a thin line.
+
+The following comparison uses the same analytical trajectories developed in Section 3.6.
+
+```{r}
+#| label: fig-mark-size-contrast
+#| fig-cap: "The influence of graphical mark size and line width on the visibility of identical scientific trajectories."
+#| fig-subcap:
+#|   - "Small points and thin lines."
+#|   - "Larger points and more prominent lines."
+#| fig-alt:
+#|   - "Three rising trajectories with small point symbols and thin lines, making their distinct graphical properties relatively subtle."
+#|   - "The same three trajectories with larger point symbols and thicker lines, making the category shapes and line patterns more prominent."
+#| layout-ncol: 2
+#| fig-width: 6
+#| fig-height: 4.5
+
+mark_size_base <- encoding_trajectory_base +
+  scale_colour_manual(
+    values = trajectory_encodings$colour
+  ) +
+  scale_shape_manual(
+    values = trajectory_encodings$shape
+  ) +
+  scale_linetype_manual(
+    values = trajectory_encodings$linetype
+  )
+
+mark_size_base +
+  geom_line(
+    aes(
+      colour = method,
+      linetype = method
+    ),
+    linewidth = 0.3
+  ) +
+  geom_point(
+    aes(
+      colour = method,
+      shape = method
+    ),
+    size = 1
+  )
+
+mark_size_base +
+  geom_line(
+    aes(
+      colour = method,
+      linetype = method
+    ),
+    linewidth = 1
+  ) +
+  geom_point(
+    aes(
+      colour = method,
+      shape = method
+    ),
+    size = 3.5
+  )
+```
+
+The opaque color specifications and numerical contrast ratios are identical in both figures.
+
+Nevertheless, the perceived visibility of the graphical marks may differ.
+
+This illustrates why color contrast measurements should be interpreted in conjunction with graphical dimensions and mark properties.
+
+Larger marks are not universally preferable, particularly when the scientific data are densely distributed.
+
+### Color-vision variation
+
+Human color perception is not identical across individuals.
+
+Certain forms of color-vision deficiency can make particular color differences more difficult to distinguish.
+
+Consequently, categories that are clearly distinguishable to one reader may be less readily distinguished by another.
+
+Computational color-vision simulations provide one approach to examining how selected colors may appear under modeled viewing conditions.
+
+Such simulations remain approximations.
+
+They do not reproduce every individual visual experience or establish universal accessibility.
+
+The ScientiVis diagnostic interface can use optional color-vision simulations when the required supporting package is available.
+
+The supported simulations and their limitations are examined in Section 3.8.
+
+### Reducing dependence on color
+
+Use the coordinated assignments in Section 3.6 to support colour with shapes, line types or direct labels. Choose an additional encoding only when it helps the reader identify a scientific group.
+
+### Alternative text and scientific descriptions
+
+Describe the variables, principal pattern and any essential uncertainty. Phrase observations as observations. Supplement short alternative text with a longer description or a table when the scientific detail requires it.
+
+## Palette diagnostics and design evaluation
+
+The preceding sections introduced graphical themes, categorical and continuous palettes, coordinated graphical encodings, and the mathematical foundations of relative luminance and contrast.
+
+These concepts provide a basis for examining selected properties of graphical color specifications quantitatively.
+
+ScientiVis provides the `palette_diagnostics()` interface for this purpose.
+
+The interface evaluates predefined palette colors against a specified uniform background and examines pairwise color differences.
+
+Optional color-vision simulations provide additional descriptive information under modeled viewing conditions.
+
+### The palette diagnostic interface
+
+The function signature can be examined using:
+
+```{r}
+args(palette_diagnostics)
+```
+
+The principal arguments are:
+
+| Argument | Purpose |
+|----------|---------|
+| `palette` | Selects a supported ScientiVis palette. |
+| `n` | Selects the number of categorical colors, when applicable. |
+| `background` | Specifies an opaque hexadecimal background color. |
+| `contrast_floor` | Establishes a numerical contrast criterion. |
+| `cvd` | Requests optional color-vision deficiency simulations. |
+
+The default palette is `"extended"`.
+
+The default contrast floor is three.
+
+When no background is supplied, the dark palette is evaluated against `#181A1D`, while the other palettes are evaluated against white.
+
+The diagnostic procedure does not automatically modify the selected palette or graphical representation.
+
+### Evaluating the extended palette
+
+We first evaluate the complete extended palette against a white background.
+
+Color-vision simulations are disabled initially so that the basic numerical diagnostics can be examined independently.
+
+```{r}
+extended_diagnostics <- palette_diagnostics(
+  palette = "extended",
+  background = "#FFFFFF",
+  contrast_floor = 3,
+  cvd = FALSE
+)
+
+names(extended_diagnostics)
+```
+
+The returned object is a list containing the following components.
+
+| Component | Description |
+|-----------|-------------|
+| `palette` | Evaluated palette identifier. |
+| `background` | Background color specification. |
+| `contrast_floor` | Selected numerical contrast criterion. |
+| `cvd_status` | Status of color-vision simulation. |
+| `contrast` | Foreground-background contrast results. |
+| `pairs` | Pairwise color-difference results. |
+| `scope` | Statement describing the diagnostic scope. |
+
+The scope statement is particularly important when interpreting the results.
+
+```{r}
+extended_diagnostics$scope
+```
+
+The diagnostics concern opaque palette swatches or anchors against uniform backgrounds.
+
+They do not certify the accessibility or scientific integrity of an entire graphical artifact.
+
+### Examining foreground-background contrast
+
+The contrast component contains one row per evaluated color and viewing condition.
+
+```{r}
+extended_contrast <- extended_diagnostics$contrast
+
+extended_contrast
+```
+
+Each row identifies:
+
+- The evaluated viewing condition.
+- The position of the color within
+  the palette.
+- The evaluated color.
+- The evaluated background.
+- The numerical contrast ratio.
+- Whether the selected contrast
+  floor is satisfied.
+
+The logical field `meets_floor` indicates whether
+
+$$
+C(L_f,L_b)\geq c_0,
+$$
+
+where $L_f$ and $L_b$ are the
+foreground and background relative
+luminances, respectively, and $c_0$
+is the selected contrast floor.
+
+This indicator describes a numerical comparison.
+
+It should not be interpreted as a complete accessibility decision.
+
+The contrast results may be organized graphically.
+
+```{r}
+#| label: fig-extended-palette-diagnostics
+#| fig-cap: "Foreground-background contrast ratios for the extended ScientiVis palette against a uniform white background."
+#| fig-alt: "Horizontal bars display the calculated contrast ratio for each of the six extended-palette colors against white. A dashed vertical line indicates the selected numerical contrast floor of three."
+#| fig-width: 6.8
+#| fig-height: 4.6
+
+contrast_plot_data <- extended_contrast
+
+contrast_plot_data$colour <- factor(
+  contrast_plot_data$colour,
+  levels = rev(
+    extended_contrast$colour
+  )
+)
+
+ggplot(
+  contrast_plot_data,
+  aes(
+    x = ratio,
+    y = colour,
+    fill = colour
+  )
+) +
+  geom_col(
+    width = 0.65,
+    colour = "#555555",
+    linewidth = 0.3
+  ) +
+  geom_vline(
+    xintercept =
+      extended_diagnostics$contrast_floor,
+    linetype = "dashed",
+    linewidth = 0.6
+  ) +
+  geom_text(
+    aes(
+      label = sprintf(
+        "%.2f",
+        ratio
+      )
+    ),
+    hjust = -0.15,
+    size = 3.3,
+    colour = "#242424"
+  ) +
+  scale_fill_identity() +
+  scale_x_continuous(
+    expand = expansion(
+      mult = c(0, 0.15)
+    )
+  ) +
+  labs(
+    title = "Extended palette contrast",
+    subtitle = "Uniform white background",
+    x = "Contrast ratio",
+    y = NULL
+  ) +
+  theme_scientivis("compact")
+```
+
+The figure provides a quantitative description of foreground-background contrast.
+
+It also retains the actual color specifications being evaluated.
+
+The numerical values should be interpreted in relation to the selected background and criterion.
+
+### The effect of changing the contrast floor
+
+The contrast floor can be modified without changing the underlying contrast calculation.
+
+For example:
+
+```{r}
+extended_strict <- palette_diagnostics(
+  palette = "extended",
+  background = "#FFFFFF",
+  contrast_floor = 4.5,
+  cvd = FALSE
+)
+```
+
+We compare the two sets of results.
+
+```{r}
+contrast_floor_comparison <- data.frame(
+  colour = extended_contrast$colour,
+  ratio = extended_contrast$ratio,
+  meets_3 = extended_contrast$meets_floor,
+  meets_4_5 =
+    extended_strict$contrast$meets_floor
+)
+
+knitr::kable(
+  contrast_floor_comparison,
+  digits = 3
+)
+```
+
+The numerical contrast ratios remain unchanged.
+
+Only the logical indicators may change.
+
+This behavior can be verified directly.
+
+```{r}
+stopifnot(
+  identical(
+    extended_contrast$ratio,
+    extended_strict$contrast$ratio
+  )
+)
+```
+
+The contrast floor is a user-selected evaluation criterion.
+
+It is not a parameter that improves the contrast of the original colors.
+
+The supported contrast floor must be a finite numerical scalar between one and 21.
+
+These limits correspond to the mathematical range of the contrast ratio.
+
+### Independent mathematical verification
+
+The instructional luminance and contrast functions developed in Section 3.7 can be used to verify the palette diagnostic calculations.
+
+```{r}
+independent_contrast <- colour_contrast(
+  scientivis_palette("extended"),
+  "#FFFFFF"
+)
+
+stopifnot(
+  isTRUE(
+    all.equal(
+      independent_contrast,
+      extended_contrast$ratio,
+      tolerance = 1e-12
+    )
+  )
+)
+```
+
+This comparison demonstrates agreement between the instructional calculation and the package output for the specified palette and background.
+
+Both calculations implement the same mathematical contrast definition.
+
+The agreement is therefore a numerical implementation check rather than an independent validation of the underlying perceptual model.
+
+### Pairwise color differences
+
+Foreground-background contrast describes the relationship between each color and its background.
+
+A different question concerns the degree of separation between individual palette colors.
+
+Two colors may each possess substantial contrast against a common background while remaining difficult to distinguish from one another.
+
+ScientiVis examines pairwise color differences using the CIELAB color space.
+
+A color in this space may be represented as
+
+$$
+\boldsymbol{v}
+=
+(L^*,a^*,b^*).
+$$
+
+The $L^*$ coordinate describes
+lightness.
+
+The $a^*$ coordinate describes position along a green-red opponent axis.
+
+The $b^*$ coordinate describes position along a blue-yellow opponent axis.
+
+The CIELAB lightness coordinate $L^*$ should not be confused with the relative luminance $L$ introduced in Section 3.7.
+
+### The CIE76 color-difference measure
+
+CIELAB uses L* for lightness and a* and b* for opponent-color coordinates. CIE76 is Euclidean distance in those coordinates [@cie11664].
+
+Given two CIELAB color coordinates,
+
+$$
+\boldsymbol{v}_1
+=
+(L_1^*,a_1^*,b_1^*)
+$$
+
+and
+
+$$
+\boldsymbol{v}_2
+=
+(L_2^*,a_2^*,b_2^*),
+$$
+
+their CIE76 color difference is
+defined as
+
+$$
+\Delta E_{76}
+=
+\left[
+(L_1^*-L_2^*)^2
++
+(a_1^*-a_2^*)^2
++
+(b_1^*-b_2^*)^2
+\right]^{1/2}.
+$$
+
+This quantity is the Euclidean
+distance between the two colors
+in CIELAB space.
+
+A larger value indicates greater separation under this particular distance measure.
+
+However, CIELAB is not perfectly perceptually uniform.
+
+CIE76 distances should therefore be interpreted as descriptive color-difference measurements rather than universal guarantees of visual discrimination.
+
+### Examining the pairwise diagnostic table
+
+The pairwise results are stored in the `pairs` component.
+
+```{r}
+extended_pairs <- extended_diagnostics$pairs
+
+head(extended_pairs)
+```
+
+Each row identifies:
+
+- The evaluated viewing condition.
+- The first palette-color index.
+- The second palette-color index.
+- The corresponding CIE76 distance.
+- Whether the RGB values coincide
+  exactly within the evaluated view.
+
+For a palette containing $K$ colors, the number of distinct unordered color pairs is
+
+$$
+N_{\mathrm{pairs}}
+=
+\binom{K}{2}
+=
+\frac{K(K-1)}{2}.
+$$
+
+The complete extended palette contains
+six colors.
+
+Consequently, its original viewing condition contains 15 distinct color pairs.
+
+```{r}
+stopifnot(
+  nrow(extended_pairs) ==
+    choose(
+      length(
+        scientivis_palette("extended")
+      ),
+      2
+    )
+)
+```
+
+The number of evaluated pairs increases quadratically with palette size.
+
+### Visualizing pairwise color differences
+
+A symmetric matrix provides a convenient representation of pairwise color differences.
+
+Let
+
+$$
+D_{ij}
+=
+\Delta E_{76}(c_i,c_j).
+$$
+
+The resulting matrix satisfies
+
+$$
+D_{ij}=D_{ji},
+\qquad
+D_{ii}=0.
+$$
+
+We construct the matrix from the
+returned pairwise results.
+
+```{r}
+extended_colours <- scientivis_palette(
+  "extended"
+)
+
+k <- length(extended_colours)
+
+colour_distance_matrix <- matrix(
+  0,
+  nrow = k,
+  ncol = k,
+  dimnames = list(
+    extended_colours,
+    extended_colours
+  )
+)
+
+for (i in seq_len(nrow(extended_pairs))) {
+  first <- extended_pairs$first[i]
+  second <- extended_pairs$second[i]
+  distance <- extended_pairs$delta_e76[i]
+
+  colour_distance_matrix[
+    first,
+    second
+  ] <- distance
+
+  colour_distance_matrix[
+    second,
+    first
+  ] <- distance
+}
+```
+
+The matrix can be converted into a data frame for graphical representation.
+
+```{r}
+distance_grid <- as.data.frame(
+  as.table(
+    colour_distance_matrix
+  )
+)
+
+names(distance_grid) <- c(
+  "first",
+  "second",
+  "distance"
+)
+
+distance_grid$first <- factor(
+  distance_grid$first,
+  levels = extended_colours
+)
+
+distance_grid$second <- factor(
+  distance_grid$second,
+  levels = rev(
+    extended_colours
+  )
+)
+```
+
+The following figure displays the pairwise color differences.
+
+```{r}
+#| label: fig-palette-distance-matrix
+#| fig-cap: "Symmetric matrix of pairwise CIE76 color differences for the extended ScientiVis palette. Diagonal entries are zero because each color is compared with itself."
+#| fig-alt: "Six-by-six heatmap of pairwise CIELAB Euclidean color distances. The matrix is symmetric and contains zeros on its main diagonal. Darker cells indicate larger calculated color differences."
+#| fig-width: 7
+#| fig-height: 6
+
+distance_plot <- ggplot(distance_grid, aes(first, second, fill = distance)) +
+  geom_tile(colour = "white", linewidth = 0.4)
+fill_scale <- scale_fill_scientivis("sequential", name = expression(Delta * E[76]))
+trained_fill <- ggplot_build(distance_plot + fill_scale)$plot$scales$get_scales("fill")
+tile_colours <- trained_fill$map(distance_grid$distance)
+black_ratio <- colour_contrast("#000000", tile_colours)
+white_ratio <- colour_contrast("#FFFFFF", tile_colours)
+distance_grid$label_colour <- ifelse(black_ratio >= white_ratio, "#000000", "#FFFFFF")
+stopifnot(all(pmax(black_ratio, white_ratio) >= 4.5))
+distance_plot %+% distance_grid +
+  geom_text(
+    aes(
+      label = sprintf(
+        "%.1f",
+        distance
+      ),
+      colour = label_colour
+    ),
+    size = 3.2
+  ) +
+  scale_colour_identity() +
+  scale_fill_scientivis(
+    palette = "sequential",
+    name = expression(Delta * E[76])
+  ) +
+  coord_equal() +
+  labs(
+    title = "Pairwise palette distances",
+    x = NULL,
+    y = NULL
+  ) +
+  theme_scientivis("compact") +
+  theme(
+    axis.text.x = element_text(
+      angle = 45,
+      hjust = 1
+    ),
+    axis.line = element_blank(),
+    axis.ticks = element_blank(),
+    legend.position = "right"
+  )
+```
+
+The distance matrix describes relationships among the palette colors.
+
+It does not evaluate the contrast of those colors against a graphical background.
+
+Labels use whichever of black or white offers higher contrast against the rendered tile fill.
+
+The matrix also does not supply a universally valid minimum color distance for scientific categories.
+
+### Identifying the closest color pair
+
+The smallest off-diagonal pairwise distance provides a descriptive summary of the closest pair under the specified color-distance measure.
+
+```{r}
+closest_pair <- extended_pairs[
+  which.min(
+    extended_pairs$delta_e76
+  ),
+]
+
+data.frame(
+  first_colour = extended_colours[
+    closest_pair$first
+  ],
+  second_colour = extended_colours[
+    closest_pair$second
+  ],
+  delta_e76 = closest_pair$delta_e76
+)
+```
+
+The closest pair may warrant additional graphical inspection.
+
+However, the smallest pairwise distance should not be interpreted as a formal accessibility failure.
+
+The interpretation depends on graphical context, mark properties, viewing conditions, and additional scientific encodings.
+
+The current ScientiVis diagnostic interface does not define a universal CIE76 acceptance threshold.
+
+### Exact RGB collisions
+
+The pairwise diagnostic table also contains the logical field `exact_rgb_collision`.
+
+This field indicates whether two evaluated colors have identical RGB component values.
+
+```{r}
+extended_pairs[
+  extended_pairs$exact_rgb_collision,
+]
+```
+
+For identical RGB color specifications, the corresponding CIELAB distance is zero under the same deterministic conversion procedure.
+
+However, the absence of an exact RGB collision does not establish that two colors are readily distinguishable.
+
+Colors can differ numerically while remaining difficult to discriminate visually.
+
+Exact collisions and small color distances are therefore related but distinct diagnostic properties.
+
+### Color-vision deficiency simulations
+
+The optional simulation uses the model of Machado and colleagues [@machado2009].
+
+Human color perception varies across individuals.
+
+Computational color-vision simulations provide approximate representations of how selected color relationships may change under modeled conditions.
+
+The ScientiVis diagnostic interface optionally uses the `colorspace` package to evaluate three simulated viewing conditions:
+
+| View | Description |
+|------|-------------|
+| `deutan` | Simulation associated with deficiencies of the medium-wavelength cone response. |
+| `protan` | Simulation associated with deficiencies of the long-wavelength cone response. |
+| `tritan` | Simulation associated with deficiencies of the short-wavelength cone response. |
+
+The current implementation uses severity equal to one and linear RGB processing for these simulations.
+
+These settings describe a particular modeled simulation condition.
+
+They should not be interpreted as representative of every individual with a corresponding color-vision deficiency.
+
+### Requesting simulated viewing conditions
+
+Color-vision simulations are requested through the `cvd` argument.
+
+```{r}
+extended_cvd <- palette_diagnostics(
+  palette = "extended",
+  background = "#FFFFFF",
+  contrast_floor = 3,
+  cvd = TRUE
+)
+
+extended_cvd$cvd_status
+```
+
+The returned simulation status has three possible values.
+
+| Status | Interpretation |
+|--------|----------------|
+| `not_requested` | Color-vision simulations were not requested. |
+| `simulated` | The optional colorspace package was available and the simulations were performed. |
+| `unavailable` | Simulations were requested, but the supporting package was unavailable. |
+
+If the optional dependency is unavailable, the original-view diagnostics remain available.
+
+The absence of simulation results should not be interpreted as evidence that the palette is unaffected by color-vision variation.
+
+The optional dependency can be installed separately if required.
+
+```{r}
+#| eval: false
+
+install.packages("colorspace")
+```
+
+### Comparing original and simulated palette colors
+
+The contrast table includes the evaluated color and background for each available viewing condition.
+
+These values can be used to construct a visual comparison of the original palette and simulated views.
+
+```{r}
+cvd_swatch_data <- extended_cvd$contrast
+
+cvd_swatch_data$view <- factor(
+  cvd_swatch_data$view,
+  levels = intersect(
+    c(
+      "original",
+      "deutan",
+      "protan",
+      "tritan"
+    ),
+    unique(cvd_swatch_data$view)
+  )
+)
+```
+
+```{r}
+#| label: fig-palette-cvd-comparison
+#| fig-cap: "Original extended-palette colors and available simulated color-vision conditions. Each column retains the identity of the corresponding original palette color."
+#| fig-alt: "Rows of six color swatches show the original extended palette and any available deutan, protan, and tritan simulations. The same palette positions are aligned across the rows so that changes in color relationships can be examined."
+#| fig-width: 7
+#| fig-height: 3.8
+
+ggplot(
+  cvd_swatch_data,
+  aes(
+    x = index,
+    y = view
+  )
+) +
+  geom_tile(
+    aes(fill = background),
+    width = 1,
+    height = 1
+  ) +
+  geom_tile(
+    aes(fill = colour),
+    width = 0.82,
+    height = 0.7
+  ) +
+  scale_fill_identity() +
+  scale_x_continuous(
+    breaks = seq_along(
+      extended_colours
+    ),
+    labels = extended_colours,
+    expand = expansion(
+      mult = 0,
+      add = 0.5
+    )
+  ) +
+  scale_y_discrete(
+    limits = rev(
+      levels(
+        cvd_swatch_data$view
+      )
+    ),
+    expand = expansion(
+      mult = 0,
+      add = 0.5
+    )
+  ) +
+  labs(
+    title = "Palette viewing conditions",
+    subtitle = paste(
+      "Simulation status:",
+      extended_cvd$cvd_status
+    ),
+    x = "Original palette color",
+    y = NULL
+  ) +
+  theme_scientivis("compact") +
+  theme(
+    axis.text.x = element_text(
+      angle = 30,
+      hjust = 1
+    ),
+    axis.line = element_blank(),
+    axis.ticks = element_blank()
+  )
+```
+
+The comparison preserves the original palette positions across all evaluated viewing conditions.
+
+The simulated colors may differ from the original colors.
+
+Their pairwise relationships and background contrast ratios may also change.
+
+These simulations are descriptive approximations rather than direct measurements of individual perceptual experiences.
+
+### Summarizing diagnostic results across views
+
+A compact descriptive summary can be useful when several viewing conditions have been evaluated.
+
+```{r}
+available_views <- unique(
+  extended_cvd$contrast$view
+)
+
+cvd_summary <- do.call(
+  rbind,
+  lapply(
+    available_views,
+    function(v) {
+      contrasts <- subset(
+        extended_cvd$contrast,
+        view == v
+      )
+
+      pairs <- subset(
+        extended_cvd$pairs,
+        view == v
+      )
+
+      data.frame(
+        view = v,
+        minimum_contrast =
+          min(contrasts$ratio),
+        meeting_floor =
+          sum(contrasts$meets_floor),
+        total_colours =
+          nrow(contrasts),
+        minimum_delta_e76 =
+          if (nrow(pairs)) {
+            min(pairs$delta_e76)
+          } else {
+            NA_real_
+          },
+        exact_collisions =
+          sum(
+            pairs$exact_rgb_collision
+          )
+      )
+    }
+  )
+)
+```
+
+```{r}
+#| label: tbl-cvd-diagnostic-summary
+#| tbl-cap: "Descriptive summary of the available extended-palette viewing conditions."
+#| echo: false
+
+knitr::kable(
+  cvd_summary,
+  digits = 3,
+  col.names = c(
+    "View",
+    "Min. contrast",
+    "Meeting floor",
+    "Colors",
+    "Min. CIE76 distance",
+    "RGB collisions"
+  )
+)
+```
+
+The summary reports complementary diagnostic properties.
+
+A viewing condition may possess relatively high foreground-background contrast while exhibiting reduced separation between particular palette colors.
+
+The individual pairwise results should therefore remain available when evaluating a specific graphical application.
+
+### Evaluating palette-background combinations
+
+The graphical suitability of a palette depends partly on its surrounding environment.
+
+We compare the extended and dark palettes against white and dark uniform backgrounds.
+
+```{r}
+diagnostic_conditions <- expand.grid(
+  palette = c(
+    "extended",
+    "dark"
+  ),
+  background = c(
+    "#FFFFFF",
+    "#181A1D"
+  ),
+  stringsAsFactors = FALSE
+)
+
+background_diagnostics <- do.call(
+  rbind,
+  lapply(
+    seq_len(
+      nrow(diagnostic_conditions)
+    ),
+    function(i) {
+      p <- diagnostic_conditions$palette[i]
+      bg <- diagnostic_conditions$background[i]
+
+      result <- palette_diagnostics(
+        palette = p,
+        background = bg,
+        contrast_floor = 3,
+        cvd = FALSE
+      )
+
+      data.frame(
+        palette = p,
+        background = bg,
+        index = result$contrast$index,
+        colour = result$contrast$colour,
+        ratio = result$contrast$ratio
+      )
+    }
+  )
+)
+
+background_diagnostics$background <-
+  factor(
+    background_diagnostics$background,
+    levels = c(
+      "#FFFFFF",
+      "#181A1D"
+    ),
+    labels = c(
+      "White panel",
+      "Dark panel"
+    )
+  )
+```
+
+```{r}
+#| label: fig-palette-background-evaluation
+#| fig-cap: "Contrast ratios for the extended and dark ScientiVis palettes under alternative background conditions. A dashed reference line indicates the illustrative contrast floor of three."
+#| fig-alt: "Four faceted bar charts compare the extended and dark palettes against white and dark backgrounds. The contrast ratios vary substantially according to the palette-background combination."
+#| fig-width: 7
+#| fig-height: 6
+
+ggplot(
+  background_diagnostics,
+  aes(
+    x = factor(index),
+    y = ratio,
+    fill = colour
+  )
+) +
+  geom_col(
+    colour = "#555555",
+    linewidth = 0.3,
+    width = 0.7
+  ) +
+  geom_hline(
+    yintercept = 3,
+    linetype = "dashed"
+  ) +
+  scale_fill_identity() +
+  facet_grid(
+    palette ~ background
+  ) +
+  labs(
+    title = "Palette and background evaluation",
+    x = "Palette color position",
+    y = "Contrast ratio"
+  ) +
+  theme_scientivis("compact")
+```
+
+The bars retain the evaluated palette colors.
+
+The facet labels identify the background used in each numerical contrast calculation.
+
+The actual plotting panels use the common Compact presentation and should not be confused with the evaluated backgrounds.
+
+The comparison illustrates the importance of coordinating palette selection with the intended graphical environment.
+
+### Evaluating continuous palette anchors
+
+The diagnostic interface also accepts the sequential and diverging palettes.
+
+For example:
+
+```{r}
+sequential_diagnostics <-
+  palette_diagnostics(
+    palette = "sequential",
+    background = "#FFFFFF",
+    cvd = FALSE
+  )
+
+sequential_diagnostics$contrast
+```
+
+For continuous palettes, the diagnostics evaluate the stored anchor colors.
+
+They do not exhaustively evaluate every interpolated color of a continuous scale.
+
+Consequently, passing a selected contrast criterion at all anchors would not, by itself, establish that all intermediate colors satisfy that criterion.
+
+Similarly, pairwise anchor distances do not establish the perceptual uniformity of an entire continuous gradient.
+
+These limitations are especially important for heatmaps and continuous response surfaces.
+
+### A systematic design-evaluation procedure
+
+Palette diagnostics can support a structured graphical evaluation process.
+
+A researcher may proceed as follows:
+
+1. Identify the scientific categories
+   or numerical quantities to be
+   represented.
+
+2. Select an appropriate palette class.
+
+3. Establish the intended graphical
+   background.
+
+4. Examine foreground-background
+   contrast ratios.
+
+5. Examine pairwise color differences
+   when category discrimination is
+   relevant.
+
+6. Evaluate available simulated
+   color-vision conditions.
+
+7. Introduce additional graphical
+   encodings where appropriate.
+
+8. Inspect the complete rendered
+   figure at its intended dimensions.
+
+9. Preserve the relevant design
+   specifications and diagnostic
+   results.
+
+The quantitative diagnostics form one component of this broader evaluation.
+
+They should complement scientific judgment and artifact inspection rather than replace them.
+
+### Scope and limitations of palette diagnostics
+
+The diagnostics measure predefined opaque swatches or anchors against a uniform background. Inspect interpolated colours, transparent marks, text, overlap and complex backgrounds in the actual figure. The measures neither optimize the palette nor establish accessibility. [Chapter 5](05-scientific-integrity.qmd) describes the separate scientific audit.
+
+## Summary and practical exercises
+
+This chapter examined the visual design framework provided by ScientiVis.
+
+The discussion established a distinction between scientific quantities and their graphical presentation.
+
+Scientific quantities determine the information being represented, whereas themes, palettes, typography, and graphical encodings determine how that information is communicated.
+
+The appropriate coordination of these components supports visual coherence, readability, and reproducible graphical design.
+
+### Principal ScientiVis interfaces
+
+The following interfaces were introduced or developed further throughout this chapter.
+
+| Function | Principal purpose |
+|----------|-------------------|
+| `scientivis_themes()` | Obtain available theme layout identifiers. |
+| `theme_scientivis()` | Construct a graphical theme with selected layout and appearance properties. |
+| `scientivis_palette()` | Obtain categorical colors or continuous palette anchors. |
+| `scale_colour_scientivis()` | Construct a categorical or continuous color scale. |
+| `scale_fill_scientivis()` | Construct a categorical or continuous fill scale. |
+| `scientivis_encodings()` | Construct coordinated category-to-encoding mappings. |
+| `palette_diagnostics()` | Evaluate selected contrast and pairwise color properties. |
+
+Together, these interfaces provide complementary controls over scientific graphical design.
+
+They do not replace statistical analysis, scientific judgment, or inspection of the final graphical artifact.
+
+### Exercise 1: Comparing graphical layouts
+
+Use the `mtcars` dataset to construct a scatterplot of vehicle weight and fuel economy.
+
+Apply each of the six ScientiVis theme layouts to the same graphical object.
+
+Keep the following properties fixed:
+
+- Scientific observations.
+- Axis labels.
+- Graphical data encodings.
+- Base text size.
+- Physical figure dimensions.
+- Appearance configuration.
+
+Describe the structural differences among the six rendered themes.
+
+Select two layouts that may be appropriate for different communication environments and justify your choices.
+
+Explain why a change in layout does not necessarily imply a change in scientific information.
+
+### Exercise 2: Layout and appearance
+
+Construct a graphical representation using the Poster Grid layout.
+
+Apply each of the five supported appearance settings.
+
+Inspect the plot and panel background specifications through the corresponding theme objects.
+
+Answer the following questions:
+
+1. Which appearance configurations
+   produce identical theme color
+   specifications for this layout?
+
+2. How does the dark appearance
+   modify the theme color properties?
+
+3. Does the monochrome appearance
+   automatically convert colored
+   observations into grayscale?
+
+4. What additional changes would
+   be required to produce a
+   grayscale-oriented scientific
+   representation?
+
+### Exercise 3: Categorical palette capacity
+
+Use `scientivis_palette()` to obtain the complete classic, extended, monochrome, and dark palettes.
+
+Construct a table containing the number of colors in each palette.
+
+Then investigate the behavior of the following requests.
+
+```{r}
+#| eval: false
+
+scientivis_palette("classic", n = 4)
+
+scientivis_palette("classic", n = 5)
+
+scientivis_palette("extended", n = 6)
+
+scientivis_palette("extended", n = 7)
+```
+
+Use appropriate error handling to examine unsupported requests.
+
+Explain why automatic color recycling may create ambiguity in scientific figures.
+
+Propose two graphical strategies for representing eight scientific categories without silently combining scientifically distinct groups.
+
+### Exercise 4: Preserving scientific identities
+
+Consider the following experimental category specification.
+
+```{r}
+#| eval: false
+
+treatment_keys <- c(
+  "Control",
+  "Treatment A",
+  "Treatment B",
+  "Treatment C"
+)
+```
+
+Construct a coordinated encoding registry using the extended palette.
+
+Suppose that a subsequent figure contains only Treatment A and Treatment C.
+
+Perform the following tasks:
+
+1. Obtain the corresponding
+   encodings from the original
+   registry.
+
+2. Construct a new encoding
+   registry using only the
+   retained treatment identities.
+
+3. Compare the two sets of
+   assignments.
+
+4. Explain which procedure
+   preserves the original
+   graphical identities.
+
+5. Demonstrate how the original
+   registry can be reused when
+   the order of observations
+   changes.
+
+### Exercise 5: Sequential and diverging palettes
+
+Consider the analytical response surface
+
+$$
+z(x,y)=xy,
+\qquad
+(x,y)\in[-2,2]^2.
+$$
+
+Construct a rectangular grid
+and evaluate the response
+surface.
+
+Produce two graphical representations:
+
+1. A sequential representation
+   emphasizing numerical magnitude
+   and ordering.
+
+2. A diverging representation
+   centered at zero.
+
+Identify the regions for which the response is positive, negative, and equal to zero.
+
+Explain how the two palettes emphasize different aspects of the same mathematical function.
+
+Add graphical reference lines to identify the zero set in the diverging representation.
+
+### Exercise 6: Scientifically meaningful midpoints
+
+Consider the following numerical quantities.
+
+| Quantity | Numerical range |
+|----------|-----------------|
+| Difference of means | $[-2,3]$ |
+| Odds ratio | $[0.4,2.5]$ |
+| Log odds ratio | $[-1.5,1.5]$ |
+| Probability | $[0,1]$ |
+
+For each quantity, propose a scientifically meaningful diverging-scale midpoint.
+
+Explain the interpretation of that reference value.
+
+For the probability example, state any additional scientific assumption required to justify the selected midpoint.
+
+For the difference-of-means example, calculate the midpoint-centered rescaling of the two numerical endpoints when the midpoint is zero.
+
+Explain why the lower endpoint need not receive the most extreme negative anchor color.
+
+### Exercise 7: Relative luminance and contrast
+
+Consider the following colors.
+
+```{r}
+#| eval: false
+
+exercise_colours <- c(
+  "#000000",
+  "#FFFFFF",
+  "#176B91",
+  "#B84A00",
+  "#16867D"
+)
+```
+
+Use the instructional functions developed in Section 3.7 to calculate their relative luminances.
+
+Calculate the contrast ratio of each color against:
+
+- A white background.
+- A dark background using
+  `#181A1D`.
+- A warm background using
+  `#FFF7F0`.
+
+Verify that every calculated ratio lies between one and 21.
+
+Identify which combinations satisfy contrast floors of three and 4.5.
+
+Explain why the resulting comparisons do not establish complete graphical accessibility.
+
+### Exercise 8: Pairwise color diagnostics
+
+Evaluate the extended categorical palette using `palette_diagnostics()`.
+
+Determine:
+
+1. The number of evaluated
+   colors.
+
+2. The number of distinct
+   unordered color pairs in
+   the original viewing
+   condition.
+
+3. The minimum foreground-
+   background contrast ratio.
+
+4. The closest pair under
+   the CIE76 distance measure.
+
+5. The number of exact RGB
+   collisions.
+
+Repeat the evaluation for the dark palette against both white and dark backgrounds.
+
+Explain why changing the background can alter the contrast results without altering the original-view pairwise color distances.
+
+If the optional `colorspace` package is available, repeat the extended-palette evaluation with color-vision simulations enabled.
+
+Compare the original and simulated pairwise relationships.
+
+Record the simulation status explicitly if the dependency is unavailable.
+
+### Exercise 9: Continuous palette diagnostics
+
+Evaluate the sequential and diverging palettes against a white background.
+
+Determine which stored anchor colors satisfy a contrast floor of three.
+
+Explain why the results do not describe every interpolated color of either continuous scale.
+
+Discuss whether a low-contrast anchor necessarily makes an entire continuous heatmap scientifically inappropriate.
+
+Consider the distinction between a large filled graphical region and a small isolated graphical point.
+
+### Exercise 10: Scientific design criticism
+
+Select a scientific figure from an article, report, or research presentation.
+
+Identify its:
+
+- Scientific objective.
+- Graphical representation.
+- Category or numerical
+  encodings.
+- Typographic hierarchy.
+- Background and contrast
+  characteristics.
+- Treatment of uncertainty,
+  when applicable.
+
+Propose an alternative presentation using the principles developed in this chapter.
+
+Distinguish proposed changes to graphical appearance from proposed changes to scientific content.
+
+Explain how the revised presentation could be evaluated without claiming that visual improvement establishes statistical validity.
+
+### Integrated assignment: Developing a scientific visual identity
+
+The objective of this assignment is to develop a coordinated, reproducible, and quantitatively evaluated scientific visual identity.
+
+Use the `ToothGrowth` dataset distributed with R.
+
+The dataset contains tooth length measurements for guinea pigs receiving different doses and delivery methods of vitamin C.
+
+Examine the structure and documentation of the dataset before constructing the scientific representations.
+
+```{r}
+#| eval: false
+
+data(ToothGrowth)
+
+str(ToothGrowth)
+
+summary(ToothGrowth)
+
+help("ToothGrowth")
+```
+
+The assignment should be completed in five stages.
+
+#### Stage 1: Scientific specification
+
+Identify the response variable, supplement delivery methods, and dose configurations.
+
+Distinguish the scientific categories from their graphical encodings.
+
+Specify the quantities that will be displayed in each figure.
+
+Construct an explicit category registry for the supplement delivery methods.
+
+#### Stage 2: Graphical construction
+
+Construct the following scientific representations.
+
+1. A distribution figure
+   comparing tooth lengths
+   across dose and supplement
+   configurations.
+
+2. A figure displaying the
+   sample mean tooth length
+   at each observed dose
+   for each supplement method.
+
+3. An estimation figure
+   displaying group-specific
+   sample means and nominal
+   95% Student t confidence
+   intervals.
+
+Calculate the sample means and confidence limits explicitly before constructing the estimation figure.
+
+State the statistical assumptions required for interpreting the intervals.
+
+Do not interpret lines joining dose-specific means as evidence of an estimated continuous dose-response model unless such a model has actually been fitted.
+
+#### Stage 3: Coordinated visual design
+
+Select an appropriate ScientiVis theme layout.
+
+Establish a common set of category-to-color assignments.
+
+Use complementary graphical encodings, where appropriate, to preserve supplement-method identities across the figures.
+
+Maintain consistent scientific labels and measurement units.
+
+Produce both a light presentation and a grayscale-oriented presentation.
+
+Document any graphical encodings intentionally changed between these presentation environments.
+
+Verify that the represented sample means and interval limits remain unchanged.
+
+#### Stage 4: Quantitative design evaluation
+
+Evaluate the selected categorical palette using `palette_diagnostics()`.
+
+Specify the intended background and a justified numerical contrast floor.
+
+Report:
+
+- Foreground-background
+  contrast ratios.
+- Pairwise CIE76 distances.
+- Exact RGB collision
+  indicators.
+- Available color-vision
+  simulation results.
+- Limitations of the
+  diagnostic procedure.
+
+Evaluate the actual rendered figures at their intended physical dimensions.
+
+Revise the graphical design where necessary.
+
+Any revisions to scientific quantities must be distinguished from revisions to graphical presentation.
+
+#### Stage 5: Documentation and reproducibility
+
+Prepare a short scientific visualization report containing:
+
+- A description of the
+  scientific data.
+- The scientific quantities
+  represented.
+- The graphical figures.
+- The complete encoding
+  registry.
+- The diagnostic results.
+- A justification of the
+  selected design.
+- Relevant limitations.
+- Reproducible R code.
+
+Include descriptive alternative text for each figure.
+
+Record the R and ScientiVis versions used to construct the representations.
+
+The report should demonstrate that a coordinated visual identity can be established without compromising the scientific meaning of the displayed information.
+
+### Assignment assessment criteria
+
+The assignment may be evaluated using the following criteria.
+
+| Assessment component | Weight (%) |
+|----------------------|-----------:|
+| Scientific specification and numerical correctness | 25 |
+| Graphical encoding consistency | 20 |
+| Theme and palette selection | 15 |
+| Quantitative design evaluation | 15 |
+| Typography, readability, and alternative descriptions | 10 |
+| Reproducibility and documentation | 15 |
+| **Total** | **100** |
+
+Scientific correctness should remain the principal assessment criterion.
+
+Graphical attractiveness alone is insufficient evidence of a successful scientific visualization.
+

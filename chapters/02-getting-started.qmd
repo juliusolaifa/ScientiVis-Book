@@ -1,0 +1,3414 @@
+# Getting Started with ScientiVis
+
+This chapter develops a practical workflow from observed data to a reusable and explicitly sized figure. It builds on the scientific principles introduced in Chapter 1.
+
+## Installation and working environment
+
+### The R environment
+
+Use an R console, an R script or an editor of your choice. The [Welcome page](../index.qmd) lists the prerequisites and frozen package version.
+
+### Installing ggplot2
+
+The ggplot2 package provides the underlying grammar
+of graphics used throughout this text.
+
+```{r}
+#| eval: false
+
+install.packages("ggplot2")
+```
+
+### Installing ScientiVis
+
+::: {.callout-note}
+### ScientiVis 0.1.0
+
+This edition accompanies ScientiVis 0.1.0.
+:::
+
+Download the ScientiVis source package from the [software release](https://github.com/juliusolaifa/ScientiVis/releases/tag/v0.1.0).
+
+```{r}
+#| eval: false
+
+install.packages(
+  "path/to/scientivis_0.1.0.tar.gz",
+  repos = NULL,
+  type = "source"
+)
+```
+
+Loading a package makes its exported interfaces
+available for use within the current R session.
+
+The principal packages used throughout this chapter
+are loaded as follows.
+
+```{r}
+library(ggplot2)
+library(scientivis)
+```
+
+Unlike installation, package loading generally
+needs to be repeated when beginning a new R session.
+
+Individual package functions can also be accessed
+using the namespace operator `::`.
+
+```{r}
+#| eval: false
+
+scientivis::theme_scientivis("compact")
+```
+
+```{r}
+getRversion()
+packageVersion("ggplot2")
+packageVersion("scientivis")
+```
+
+```{r}
+#| eval: false
+
+sessionInfo()
+```
+
+```{r}
+#| eval: false
+
+help("theme_scientivis", package = "scientivis")
+```
+
+```{r}
+#| eval: false
+
+getNamespaceExports("scientivis")
+```
+
+Readers are not expected to learn every ScientiVis
+function before constructing their first figure.
+
+Instead, the relevant interfaces will be introduced
+progressively as new graphical and scientific
+requirements arise.
+
+
+
+## Understanding the grammar of graphics
+
+Chapter 1 introduces the graphical choices. Here we use the layered implementation in ggplot2 to construct and modify a plot one component at a time [@wickham2010].
+
+### Components of a graphical representation
+
+A ggplot2 figure may involve several
+interrelated components.
+
+| Component | Purpose |
+|-----------|---------|
+| Data | Supplies the observations or derived quantities. |
+| Aesthetic mappings | Associate variables with graphical properties. |
+| Geometries | Determine the graphical elements used for representation. |
+| Statistical transformations | Compute quantities required by graphical layers. |
+| Scales | Translate data values into graphical aesthetic values. |
+| Coordinate systems | Determine how positional values are displayed. |
+| Facets | Organize representations into separate panels. |
+| Themes | Control non-data aspects of visual presentation. |
+
+Not every component needs to be specified
+explicitly.
+
+The ggplot2 package supplies default choices
+for many graphical operations.
+
+However, understanding these components allows
+the researcher to modify those defaults
+when necessary.
+
+### The example dataset
+
+Use the `iris` dataset distributed with R. It records four flower measurements in centimeters for three species.
+
+```{r}
+head(iris)
+```
+
+```{r}
+str(iris)
+```
+
+```{r}
+#| eval: false
+
+ggplot(data = iris)
+```
+
+```{r}
+#| eval: false
+
+ggplot(
+  data = iris,
+  mapping = aes(
+    x = Petal.Length,
+    y = Petal.Width
+  )
+)
+```
+
+At this stage, the data and positional
+mappings have been defined, but a
+graphical layer is still required.
+
+### Adding a geometry
+
+A geometry determines the graphical
+elements used to represent information.
+
+For example, `geom_point()` represents
+observations using points.
+
+Begin with two measurements in centimeters.
+
+```{r}
+#| label: fig-grammar-scatterplot
+#| fig-cap: "A scatterplot constructed by combining data, positional aesthetic mappings, and a point geometry."
+#| fig-alt: "Scatterplot of petal width against petal length. The observations form a compact cluster at small petal dimensions and a larger positively associated group at greater petal dimensions."
+#| fig-width: 6.5
+#| fig-height: 4.2
+
+iris_base <- ggplot(
+  data = iris,
+  mapping = aes(
+    x = Petal.Length,
+    y = Petal.Width
+  )
+) +
+  geom_point()
+
+iris_base
+```
+
+### Introducing another aesthetic
+
+Additional scientific information may
+be represented by mapping another
+variable to a graphical property.
+
+We can distinguish the three iris
+species through color and point shape.
+
+```{r}
+#| label: fig-grammar-species
+#| fig-cap: "Petal dimensions differentiated by iris species using color and point shape."
+#| fig-alt: "Scatterplot distinguishing three iris species. Setosa occupies a separate cluster at small petal dimensions, while versicolor and virginica occupy larger, partially overlapping regions."
+#| fig-width: 6.5
+#| fig-height: 4.2
+
+iris_grouped <- ggplot(
+  iris,
+  aes(
+    x = Petal.Length,
+    y = Petal.Width,
+    colour = Species,
+    shape = Species
+  )
+) +
+  geom_point(size = 2.5)
+
+iris_grouped
+```
+
+### Understanding statistical transformations
+
+Some graphical layers represent observed
+values directly.
+
+Other layers represent quantities
+computed from those observations.
+
+For example, a fitted regression line
+represents estimated model quantities
+rather than individual observations.
+
+The `geom_smooth()` function can be
+used to construct such a representation.
+
+```{r}
+#| label: fig-grammar-statistical-layer
+#| fig-cap: "Observed petal dimensions and separate fitted linear relationships for the three iris species. The shaded regions represent nominal pointwise 95% confidence intervals for the conditional mean."
+#| fig-alt: "Species-specific scatterplots with fitted linear regression lines and confidence ribbons. Setosa is separated from the other species, while versicolor and virginica occupy partially overlapping ranges. The fitted relationships are restricted to the observed petal-length ranges of their respective groups."
+#| fig-width: 7
+#| fig-height: 4.5
+
+iris_model_plot <- iris_grouped +
+  geom_smooth(
+    aes(group = Species),
+    method = "lm",
+    formula = y ~ x,
+    se = TRUE,
+    level = 0.95
+  )
+
+iris_model_plot
+```
+
+These fitted relationships are used
+to illustrate statistical layers.
+
+Their inclusion does not establish
+that separate linear regression
+models provide the most appropriate
+scientific description of the data.
+
+The interpretation of the confidence
+intervals depends on the assumptions
+of the fitted models.
+
+### Understanding scales
+
+A scale determines how data values
+are translated into graphical
+aesthetic values.
+
+For positional aesthetics, scales
+determine properties such as axis
+transformations, breaks, and labels.
+
+For categorical color aesthetics,
+a scale determines which colors
+are assigned to the categories.
+
+
+
+```{r}
+#| label: fig-grammar-scales
+#| fig-cap: "A species-specific scatterplot with explicitly specified color and positional scales."
+#| fig-alt: "Scatterplot of iris petal dimensions using blue circles for setosa, orange triangles for versicolor, and green squares for virginica. The species retain the same positions and grouping structure as in the preceding scatterplot."
+#| fig-width: 6.5
+#| fig-height: 4.2
+
+iris_scaled <- iris_grouped +
+  scale_x_continuous(
+    breaks = seq(1, 7, by = 1)
+  ) +
+  scale_y_continuous(
+    breaks = seq(0, 2.5, by = 0.5)
+  ) +
+  scale_colour_manual(
+    values = c(
+      setosa = "#0072B2",
+      versicolor = "#D55E00",
+      virginica = "#009E73"
+    )
+  ) +
+  scale_shape_manual(
+    values = c(
+      setosa = 16,
+      versicolor = 17,
+      virginica = 15
+    )
+  )
+
+iris_scaled
+```
+
+Neither operation changes the
+underlying measurements.
+
+However, not every scale modification
+is purely aesthetic.
+
+A logarithmic transformation, for
+example, changes the positional
+representation of quantitative values.
+
+Scale transformations must therefore
+be selected with attention to their
+scientific interpretation.
+
+### Coordinates and facets
+
+Coordinate systems determine how
+positional values are represented
+within a graphical panel.
+
+For ordinary scatterplots, the default
+Cartesian coordinate system is
+often appropriate.
+
+Faceting provides a mechanism for
+organizing related observations
+into separate graphical panels.
+
+For example, the three iris species
+can be represented in separate panels
+while retaining common positional
+scales.
+
+```{r}
+#| label: fig-grammar-facets
+#| fig-cap: "Petal measurements displayed in separate species panels using common positional scales."
+#| fig-alt: "Three scatterplot panels with identical axes. Setosa is concentrated in the lower-left region, versicolor occupies intermediate petal dimensions, and virginica occupies the upper-right region."
+#| fig-width: 9
+#| fig-height: 3.8
+
+iris_scaled +
+  facet_wrap(
+    ~ Species,
+    nrow = 1
+  ) +
+  labs(
+    x = "Petal length (cm)",
+    y = "Petal width (cm)"
+  ) +
+  theme(
+    legend.position = "none"
+  )
+```
+
+Common positional scales facilitate
+comparisons across the three panels.
+
+The panel labels identify species
+membership, making the separate
+legend unnecessary in this example.
+
+Faceting can reduce graphical
+overlap and reveal group-specific
+patterns that may be difficult
+to distinguish in a combined
+representation.
+
+### Applying a visual theme
+
+A theme controls many non-data
+components of a ggplot2 figure.
+
+These components include backgrounds,
+typography, grid lines, axis
+appearance, legend presentation,
+and graphical spacing.
+
+ScientiVis provides themes that
+can be applied directly to existing
+ggplot2 objects.
+
+## Your first ScientiVis figure
+
+A scientific figure should begin with a question
+rather than a choice of color or graphical theme.
+
+The scientific question determines which variables
+are relevant, which quantities should be represented,
+and which graphical encodings are appropriate.
+
+In this section, we develop a complete figure
+using an ordinary ggplot2 workflow supplemented
+by ScientiVis styling.
+
+### Establishing the scientific question
+
+The `mtcars` dataset distributed with R contains
+fuel consumption and automobile characteristics
+for 32 automobiles.
+
+How does fuel economy vary with vehicle weight,
+and how are these observations distributed
+across transmission types?
+
+Three variables are relevant to this question.
+
+| Variable | Description | Measurement |
+|----------|-------------|-------------|
+| `wt` | Vehicle weight | Thousands of pounds |
+| `mpg` | Fuel economy | Miles per US gallon |
+| `am` | Transmission type | Automatic or manual |
+
+Vehicle weight and fuel economy are quantitative
+variables.
+
+Transmission type is categorical, although it
+is represented numerically in the original
+dataset.
+
+### Preparing the data
+
+Before constructing the figure, we create an
+analytical data frame containing the relevant
+variables.
+
+Each row of `mtcars` represents a car model. Fuel economy is measured in US miles per gallon, and weight is measured in thousands of pounds. The transmission code is 0 for automatic and 1 for manual.
+
+```{r}
+vehicle_data <- data.frame(
+  weight = mtcars$wt,
+  fuel_economy = mtcars$mpg,
+  transmission = factor(
+    mtcars$am,
+    levels = c(0, 1),
+    labels = c("Automatic", "Manual")
+  )
+)
+
+head(vehicle_data)
+```
+
+```{r}
+table(vehicle_data$transmission)
+```
+
+```{r}
+vehicle_base <- ggplot(
+  vehicle_data,
+  aes(
+    x = weight,
+    y = fuel_economy
+  )
+) +
+  geom_point()
+```
+
+Assigning the graphical expression to an
+object allows it to be reused and modified
+without repeating the original construction.
+
+### Representing transmission type
+
+Transmission type can be represented through
+color and point shape.
+
+```{r}
+vehicle_grouped <- vehicle_base +
+  aes(
+    colour = transmission,
+    shape = transmission
+  )
+```
+
+```{r}
+vehicle_encoded <- vehicle_grouped +
+  scale_colour_manual(
+    values = c(
+      Automatic = "#0072B2",
+      Manual = "#D55E00"
+    )
+  ) +
+  scale_shape_manual(
+    values = c(
+      Automatic = 16,
+      Manual = 17
+    )
+  )
+```
+
+The two groups can therefore be distinguished
+through both color and shape.
+
+### Applying ScientiVis styling
+
+We now refine the graphical presentation by
+providing informative labels and applying
+a ScientiVis theme.
+
+```{r}
+vehicle_final <- vehicle_encoded +
+  labs(
+    title = "Vehicle weight and fuel economy",
+    x = "Vehicle weight (1,000 lb)",
+    y = "Fuel economy (mpg)",
+    colour = "Transmission",
+    shape = "Transmission"
+  ) +
+  theme_scientivis("compact")
+```
+
+Apply labels and a theme after establishing the mappings. This same plot is the starting point for the fitted comparison.
+
+```{r}
+#| label: fig-first-scientivis
+#| fig-cap: "Progression from an initial scatterplot to a refined ScientiVis figure. The second representation adds transmission-group information, informative labels, and a visual theme."
+#| fig-subcap:
+#|   - "Initial representation."
+#|   - "Refined ScientiVis representation."
+#| fig-alt:
+#|   - "Scatterplot of fuel economy against vehicle weight, showing a negative association."
+#|   - "The same vehicle measurements with automatic transmissions represented by blue circles and manual transmissions by orange triangles. Manual vehicles are concentrated toward lower weights, and fuel economy generally decreases with weight."
+#| layout-ncol: 2
+#| fig-width: 6
+#| fig-height: 4.5
+
+vehicle_base +
+  labs(
+    x = "Vehicle weight (1,000 lb)",
+    y = "Fuel economy (mpg)"
+  )
+
+vehicle_final
+```
+
+Both figures preserve the observed vehicle
+weights and fuel economy measurements.
+
+The refined figure additionally communicates
+transmission type.
+
+Consequently, the refinement involves both
+an extension of the scientific information
+being represented and a modification of
+visual presentation.
+
+This distinction is important.
+
+Adding a theme is primarily a presentation
+operation, whereas mapping transmission
+type to color and shape introduces additional
+scientific information.
+
+### Interpreting the figure
+
+First, fuel economy generally decreases
+as vehicle weight increases.
+
+Second, vehicles with manual transmissions
+are concentrated toward the lower end
+of the observed weight distribution.
+
+Third, the transmission groups overlap
+in portions of the observed covariate
+and response ranges.
+
+These observations describe patterns
+in the available data.
+
+They do not establish that transmission
+type causes differences in fuel economy.
+
+Vehicle weight, engine characteristics,
+and other automobile properties may
+be associated with both transmission
+type and fuel economy.
+
+A more detailed statistical investigation
+would require an appropriately specified
+model and consideration of the relevant
+scientific assumptions.
+
+### Extending the figure with a statistical layer
+
+The points and their encodings from @fig-first-scientivis also support a pooled regression layer.
+
+A researcher may also wish to examine
+the overall linear association between
+vehicle weight and fuel economy.
+
+The `geom_smooth()` interface provides
+a convenient mechanism for adding a
+fitted regression relationship.
+
+```{r}
+#| label: fig-first-scientivis-regression
+#| fig-cap: "Vehicle weight and fuel economy with a pooled fitted linear regression and nominal pointwise 95% confidence intervals for the conditional mean."
+#| fig-alt: "Scatterplot distinguishing automatic and manual transmissions, with a downward-sloping pooled regression line and shaded confidence ribbon. The fitted line summarizes the overall negative association without estimating separate transmission-specific relationships."
+#| fig-width: 7
+#| fig-height: 4.8
+
+vehicle_regression <- vehicle_final +
+  geom_smooth(
+    data = vehicle_data,
+    mapping = aes(
+      x = weight,
+      y = fuel_economy
+    ),
+    inherit.aes = FALSE,
+    method = "lm",
+    formula = y ~ x,
+    colour = "#333333",
+    fill = "grey65",
+    se = TRUE,
+    level = 0.95
+  )
+
+vehicle_regression
+```
+
+The point layer continues to identify
+transmission type, whereas the regression
+layer represents the overall linear
+relationship.
+
+The shaded region represents nominal
+pointwise 95% confidence intervals
+for the conditional mean under the
+working linear regression model.
+
+It is not a prediction interval for
+individual vehicles.
+
+Nor does the fitted relationship
+estimate a transmission-adjusted
+effect of vehicle weight.
+
+This example illustrates how a single
+figure may contain graphical layers
+representing different scientific
+quantities.
+
+### Reusing the graphical object
+
+Because `vehicle_final` has been stored
+as an R object, its presentation can
+be modified without reconstructing
+the entire figure.
+
+For example, a researcher may wish
+to remove the internal title when
+preparing a figure for a manuscript
+that supplies a separate caption.
+
+```{r}
+vehicle_manuscript <- vehicle_final +
+  labs(title = NULL)
+```
+
+```{r}
+vehicle_presentation <- vehicle_final +
+  theme(
+    text = element_text(size = 16)
+  )
+```
+
+## Data, aesthetics, and graphical layers
+
+A scientific figure frequently contains several
+graphical layers representing different aspects
+of a scientific investigation.
+
+One layer may represent observed measurements,
+another may represent estimated quantities,
+and a third may communicate statistical
+uncertainty or theoretical reference values.
+
+The flexibility of the layered grammar arises
+partly from the ability to specify different
+data, mappings, and graphical operations for
+individual layers.
+
+Understanding these relationships is essential
+for constructing more complex scientific figures.
+
+### Global and local aesthetic mappings
+
+Aesthetic mappings specified within `ggplot()`
+are generally available to subsequent graphical
+layers.
+
+These are referred to here as global mappings.
+
+Individual graphical layers may also specify
+their own aesthetic mappings.
+
+These local mappings can supplement or override
+the corresponding global mappings.
+
+Consider the following example using the
+`vehicle_data` object constructed in the
+preceding section.
+
+```{r}
+#| label: fig-layer-global-mapping
+#| fig-cap: "Global aesthetic mappings distinguish transmission types in both the observed measurements and fitted regression relationships."
+#| fig-alt: "Vehicle fuel economy decreases with weight in both transmission groups. Blue circles and orange triangles identify automatic and manual transmissions, with a separate fitted regression line for each group."
+#| fig-width: 7
+#| fig-height: 4.5
+
+ggplot(
+  vehicle_data,
+  aes(
+    x = weight,
+    y = fuel_economy,
+    colour = transmission
+  )
+) +
+  geom_point(
+    aes(shape = transmission),
+    size = 2.8
+  ) +
+  geom_smooth(
+    method = "lm",
+    formula = y ~ x,
+    se = FALSE
+  ) +
+  scale_colour_manual(
+    values = c(
+      Automatic = "#0072B2",
+      Manual = "#D55E00"
+    )
+  ) +
+  labs(
+    x = "Vehicle weight (1,000 lb)",
+    y = "Fuel economy (mpg)",
+    colour = "Transmission",
+    shape = "Transmission"
+  ) +
+  theme_scientivis("compact")
+```
+
+The positional and color mappings are
+specified globally.
+
+Both graphical layers inherit these mappings.
+
+The shape mapping is specified locally
+within `geom_point()` because point shape
+is relevant to the observed measurements
+but not to the regression lines.
+
+The categorical color mapping also
+contributes to the grouping structure
+of the statistical layer.
+
+Consequently, separate regression
+relationships are fitted for the two
+transmission groups.
+
+This example demonstrates that aesthetic
+mappings may affect statistical computation
+as well as graphical appearance.
+
+### Layer-specific datasets
+
+Individual graphical layers do not need
+to use the same dataset.
+
+A scientific figure may combine observed
+measurements with quantities calculated
+from those measurements.
+
+For example, consider the sepal lengths
+of the three iris species.
+
+We first calculate the sample mean,
+estimated standard error, and nominal
+95% Student t confidence interval for
+each species mean.
+
+Compute the summary separately so that the intervals can be inspected and reused. The half-width is the 97.5th percentile of Student's t distribution with $n-1$ degrees of freedom times $s/\sqrt{n}$.
+
+```{r}
+species_summary <- do.call(
+  rbind,
+  lapply(
+    split(iris$Sepal.Length, iris$Species),
+    function(x) {
+      n <- length(x)
+      estimate <- mean(x)
+      se <- sd(x) / sqrt(n)
+      critical <- qt(0.975, df = n - 1)
+
+      data.frame(
+        n = n,
+        estimate = estimate,
+        se = se,
+        lower = estimate - critical * se,
+        upper = estimate + critical * se
+      )
+    }
+  )
+)
+
+species_summary$Species <- factor(
+  rownames(species_summary),
+  levels = levels(iris$Species)
+)
+
+rownames(species_summary) <- NULL
+
+species_summary
+```
+
+The nominal confidence intervals have
+their usual one-sample t interpretation
+under independent normal sampling within
+each group. Their use here is illustrative;
+the sampling design of the historical
+dataset is not established by this calculation.
+
+These two datasets can be represented
+within the same graphical figure.
+
+```{r}
+#| label: fig-layer-observed-estimated
+#| fig-cap: "Observed sepal lengths, estimated species means, and nominal 95% confidence intervals. Horizontal jitter reduces overlap among observations."
+#| fig-alt: "Individual sepal lengths are shown as horizontally dispersed gray points for each species. Orange diamonds and vertical intervals indicate species means and nominal 95% confidence intervals. Mean sepal length increases from setosa to versicolor to virginica, although individual measurements overlap across species."
+#| fig-width: 7
+#| fig-height: 4.8
+
+species_layers <- ggplot(
+  iris,
+  aes(
+    x = Species,
+    y = Sepal.Length
+  )
+) +
+  geom_point(
+    position = position_jitter(
+      width = 0.12,
+      height = 0,
+      seed = 2027
+    ),
+    colour = "grey50",
+    alpha = 0.4,
+    size = 1.8
+  ) +
+  geom_errorbar(
+    data = species_summary,
+    mapping = aes(
+      x = Species,
+      ymin = lower,
+      ymax = upper
+    ),
+    inherit.aes = FALSE,
+    colour = "#C65A16",
+    width = 0.12,
+    linewidth = 1
+  ) +
+  geom_point(
+    data = species_summary,
+    mapping = aes(
+      x = Species,
+      y = estimate
+    ),
+    inherit.aes = FALSE,
+    colour = "#C65A16",
+    shape = 18,
+    size = 4
+  ) +
+  labs(
+    x = "Species",
+    y = "Sepal length (cm)"
+  ) +
+  theme_scientivis("compact")
+
+species_layers
+```
+
+The figure contains three graphical layers.
+
+| Layer | Dataset | Scientific content |
+|-------|---------|--------------------|
+| Gray points | `iris` | Individual observations |
+| Orange intervals | `species_summary` | Confidence limits |
+| Orange diamonds | `species_summary` | Estimated means |
+
+In @fig-layer-observed-estimated, the argument `inherit.aes = FALSE`
+indicates that the corresponding layer
+should not inherit the global aesthetic
+mappings.
+
+This is useful because the summary
+dataset does not contain the variable
+`Sepal.Length`.
+
+The layer-specific mappings instead
+identify the appropriate derived
+quantities.
+
+This approach establishes an explicit
+relationship between each graphical
+layer and its scientific content.
+
+### Layer order and graphical visibility
+
+Inside `aes()`, a string is mapped as a category. Set a constant color outside `aes()` when all observations should share a literal color.
+
+```{r}
+#| eval: false
+
+ggplot(
+  iris,
+  aes(Petal.Length, Petal.Width)
+) +
+  geom_point(
+    aes(colour = "orange")
+  )
+```
+
+```{r}
+#| eval: false
+
+ggplot(
+  iris,
+  aes(Petal.Length, Petal.Width)
+) +
+  geom_point(
+    colour = "#C65A16"
+  )
+```
+
+### Grouping in graphical layers
+
+Grouping determines which observations
+are treated as belonging to the same
+graphical or statistical unit.
+
+This is especially important for
+line plots, trajectories, and repeated
+measurements.
+
+Consider the following illustrative
+dataset containing measurements from
+three experimental subjects.
+
+```{r}
+trajectory_data <- data.frame(
+  subject = factor(
+    rep(c("A", "B", "C"), each = 4)
+  ),
+  visit = rep(1:4, times = 3),
+  response = c(
+    10, 12, 13, 15,
+     8,  9, 11, 12,
+    14, 13, 12, 11
+  )
+)
+
+trajectory_data
+```
+
+```{r}
+#| label: fig-layer-grouping
+#| fig-cap: "The consequences of grouping specifications in longitudinal graphical representations."
+#| fig-subcap:
+#|   - "Incorrect single-group connection."
+#|   - "Correct subject-specific trajectories."
+#| fig-alt:
+#|   - "Measurements from three subjects connected as one line, producing vertical and diagonal segments that incorrectly join different subjects."
+#|   - "Three distinct subject trajectories across four visits. Subjects A and B show increasing responses, while subject C shows decreasing responses."
+#| layout-ncol: 2
+#| fig-width: 5.5
+#| fig-height: 4.2
+
+trajectory_base <- ggplot(
+  trajectory_data,
+  aes(
+    x = visit,
+    y = response
+  )
+) +
+  scale_x_continuous(breaks = 1:4) +
+  labs(
+    x = "Visit",
+    y = "Response"
+  ) +
+  theme_scientivis("compact")
+
+trajectory_base +
+  geom_line(
+    aes(group = 1),
+    colour = "grey40"
+  ) +
+  geom_point(size = 2.5)
+
+trajectory_base +
+  geom_line(
+    aes(
+      group = subject,
+      colour = subject,
+      linetype = subject
+    ),
+    linewidth = 0.9
+  ) +
+  geom_point(
+    aes(
+      colour = subject,
+      shape = subject
+    ),
+    size = 2.5
+  ) +
+  scale_colour_manual(
+    values = c(
+      A = "#0072B2",
+      B = "#D55E00",
+      C = "#009E73"
+    )
+  ) +
+  labs(
+    colour = "Subject",
+    linetype = "Subject",
+    shape = "Subject"
+  )
+```
+
+This graphical construction does not
+preserve the subject-specific structure
+of the data.
+
+The second representation explicitly
+specifies subject membership.
+
+Each line therefore represents the
+sequence of measurements associated
+with an individual subject.
+
+The difference is not simply aesthetic.
+
+Incorrect grouping creates graphical
+relationships that do not correspond
+to the intended scientific units.
+
+### Statistical transformations and position adjustments
+
+Graphical layers may transform data
+before displaying them.
+
+A statistical transformation computes
+quantities such as counts, fitted
+values, or density estimates.
+
+A position adjustment modifies the
+placement of graphical elements.
+
+These operations should be distinguished.
+
+For example, `geom_histogram()` computes
+the number of observations within
+specified intervals.
+
+```{r}
+#| eval: false
+
+ggplot(
+  iris,
+  aes(
+    x = Species,
+    y = Sepal.Length
+  )
+) +
+  stat_summary(
+    fun = mean,
+    geom = "point",
+    size = 4
+  )
+```
+
+This distinction provides further
+motivation for the structured-result
+interfaces introduced in Chapter 4.
+
+### Common graphical construction errors
+
+| Problem | Possible consequence | Appropriate response |
+|---------|----------------------|----------------------|
+| Fixed color inside `aes()` | Unintended scale or legend | Specify the fixed value outside `aes()` |
+| Incorrect grouping | Unrelated observations connected | Define the intended scientific group |
+| Inherited mapping absent from a layer dataset | Evaluation error | Supply local mappings and disable inheritance where appropriate |
+| Incorrect layer order | Important graphical elements concealed | Reorder layers |
+| Excessive jitter | Misleading apparent positions | Restrict displacement appropriately |
+| Undocumented statistical transformation | Unclear scientific interpretation | Identify the computed quantities |
+| Unintended scale limits | Observations removed before statistical computation | Distinguish data restriction from coordinate zooming |
+
+These errors illustrate why graphical
+construction requires more than
+knowledge of individual plotting
+functions.
+
+## Applying themes and palettes
+
+The visual presentation of a scientific figure
+can be refined independently of many of its
+underlying scientific quantities.
+
+ScientiVis provides themes, color palettes,
+and graphical scales that complement ordinary
+ggplot2 operations.
+
+These components perform different functions.
+
+A theme controls properties such as typography,
+backgrounds, grid lines, and graphical spacing.
+
+A palette provides a collection of colors.
+
+A scale establishes the correspondence between
+data values and graphical aesthetic values.
+
+Understanding these distinctions allows the
+researcher to customize a figure systematically.
+
+### Discovering available themes
+
+The available ScientiVis themes can be examined
+using the `scientivis_themes()` function.
+
+```{r}
+scientivis_themes()
+```
+
+| `compact` | Compact |
+| `poster_grid` | Poster Grid |
+| `framed` | Framed |
+
+These layouts provide alternative visual
+presentations for scientific graphics.
+
+A detailed comparison of their characteristics
+will be presented in Chapter 3.
+
+### Applying a ScientiVis theme
+
+The `theme_scientivis()` function can be added
+directly to an existing ggplot2 object.
+
+| Argument | Default | Purpose |
+|----------|---------|---------|
+| `layout` | `"standard"` | Selects the named theme layout. |
+| `base_size` | `11` | Specifies the base text size. |
+| `base_family` | `"sans"` | Specifies the base font family. |
+| `appearance` | `"native"` | Selects the appearance setting. |
+
+The simplest application uses the default layout.
+
+```{r}
+#| eval: false
+
+vehicle_encoded +
+  theme_scientivis()
+```
+
+```{r}
+#| eval: false
+
+vehicle_encoded +
+  theme_scientivis(layout = "compact")
+```
+
+```{r}
+#| eval: false
+
+vehicle_encoded +
+  theme_scientivis(
+    layout = "compact",
+    base_size = 13,
+    base_family = "sans"
+  )
+```
+
+```{r}
+vehicle_theme_base <- vehicle_encoded +
+  labs(
+    x = "Vehicle weight (1,000 lb)",
+    y = "Fuel economy (mpg)",
+    colour = "Transmission",
+    shape = "Transmission"
+  )
+```
+
+```{r}
+#| label: fig-basic-theme-comparison
+#| fig-cap: "Two ScientiVis theme layouts applied to the same vehicle measurements and graphical encodings."
+#| fig-subcap:
+#|   - "Standard layout."
+#|   - "Compact layout."
+#| fig-alt:
+#|   - "Vehicle fuel economy decreases with weight. Automatic and manual transmissions are distinguished using color and shape under the Standard layout."
+#|   - "The same vehicle observations and transmission encodings under the Compact layout. Only the theme specification differs."
+#| layout-ncol: 2
+#| fig-width: 6
+#| fig-height: 4.5
+
+vehicle_theme_base +
+  theme_scientivis(
+    layout = "standard",
+    base_size = 11
+  )
+
+vehicle_theme_base +
+  theme_scientivis(
+    layout = "compact",
+    base_size = 11
+  )
+```
+
+### Obtaining a ScientiVis palette
+
+A color palette can be obtained directly
+using `scientivis_palette()`.
+
+The default palette is identified by
+the name `"extended"`.
+
+A palette yields colors. A scale defines how those colors are assigned to data values. Use named keys to keep category assignments stable across plots and subsets.
+
+```{r}
+iris_palette <- scientivis_palette(
+  palette = "extended",
+  n = 3
+)
+
+iris_palette
+```
+
+```{r}
+iris_species <- levels(iris$Species)
+
+iris_colours <- setNames(
+  iris_palette,
+  iris_species
+)
+
+iris_colours
+```
+
+```{r}
+#| eval: false
+
+iris_grouped +
+  scale_colour_manual(
+    values = iris_colours
+  ) +
+  theme_scientivis("compact")
+```
+
+### Applying a ScientiVis color scale
+
+ScientiVis also provides a direct
+color-scale interface.
+
+The `scale_colour_scientivis()` function
+can be added to a figure containing
+a mapped color aesthetic.
+
+```{r}
+#| label: fig-basic-colour-scale
+#| fig-cap: "Iris petal measurements with species differentiated using a ScientiVis color scale and distinct point shapes."
+#| fig-alt: "Scatterplot of petal width against petal length for the three iris species. Setosa forms a distinct cluster at small petal dimensions, while versicolor and virginica occupy larger, partially overlapping regions. Color and shape identify species membership."
+#| fig-width: 6.5
+#| fig-height: 4.5
+
+iris_standard_colour <- ggplot(
+  iris,
+  aes(
+    x = Petal.Length,
+    y = Petal.Width,
+    colour = Species,
+    shape = Species
+  )
+) +
+  geom_point(
+    size = 2.5,
+    alpha = 0.8
+  ) +
+  scale_colour_scientivis(
+    palette = "extended",
+    keys = iris_species,
+    name = "Species"
+  ) +
+  scale_shape_manual(
+    values = c(
+      setosa = 16,
+      versicolor = 17,
+      virginica = 15
+    ),
+    name = "Species"
+  ) +
+  labs(
+    x = "Petal length (cm)",
+    y = "Petal width (cm)"
+  ) +
+  theme_scientivis("compact")
+
+iris_standard_colour
+```
+
+The theme subsequently determines
+the visual presentation of the figure.
+
+These components have distinct roles,
+even though they contribute to the
+same graphical representation.
+
+### Applying a ScientiVis fill scale
+
+The `colour` and `fill` aesthetics
+are distinct in ggplot2.
+
+The color aesthetic commonly controls
+lines, outlines, and solid point symbols.
+
+The fill aesthetic commonly controls
+the interior of bars, boxes, shaded
+regions, and certain point shapes.
+
+ScientiVis provides a corresponding
+fill-scale interface through
+`scale_fill_scientivis()`.
+
+Consider a graphical representation
+of the distribution of sepal length
+for each iris species.
+
+Use the fill scale for box interiors. The box spans the lower and upper hinges, the line marks the median, and each whisker ends at the most extreme observation within 1.5 times the interquartile range of its hinge. Points beyond the whiskers are shown individually.
+
+```{r}
+#| label: fig-basic-fill-scale
+#| fig-cap: "Species-specific distributions of sepal length represented through boxplots with a ScientiVis fill scale."
+#| fig-alt: "Three boxplots showing sepal length distributions for setosa, versicolor, and virginica. Median sepal length increases across the three species, while their observed distributions exhibit overlap."
+#| fig-width: 6.5
+#| fig-height: 4.5
+
+iris_standard_fill <- ggplot(
+  iris,
+  aes(
+    x = Species,
+    y = Sepal.Length,
+    fill = Species
+  )
+) +
+  geom_boxplot(
+    width = 0.55,
+    alpha = 0.8
+  ) +
+  scale_fill_scientivis(
+    palette = "extended",
+    keys = iris_species,
+    name = "Species"
+  ) +
+  labs(
+    x = "Species",
+    y = "Sepal length (cm)"
+  ) +
+  theme_scientivis("compact") +
+  theme(
+    legend.position = "none"
+  )
+
+iris_standard_fill
+```
+
+The boxes represent the central
+interquartile regions, while the
+whiskers and separately displayed
+These graphical elements should not
+be interpreted as confidence intervals
+for the population means.
+
+The fill scale controls the colors
+associated with the species categories.
+
+Because the horizontal axis already
+identifies each species, a separate
+color legend is unnecessary in this
+example.
+
+### Maintaining consistent category encodings
+
+Scientific investigations often contain
+several figures representing the same
+experimental groups or categories.
+
+Using inconsistent category colors
+across related figures can make
+comparisons unnecessarily difficult.
+
+The previous scatterplot and boxplot
+use the same palette specification
+and category keys.
+
+This provides an explicit basis for
+coordinating the representations.
+
+However, their scientific quantities
+are different.
+
+The scatterplot represents paired
+petal measurements, whereas the
+boxplot summarizes sepal length
+distributions.
+
+Consistency of category encodings
+does not imply equivalence of
+scientific content.
+
+ScientiVis also provides the
+`scientivis_encodings()` interface.
+
+The returned list contains named vectors `colour`, `shape`, and `linetype`. The names identify the supplied category keys.
+
+```{r}
+iris_encodings <- scientivis_encodings(
+  keys = iris_species,
+  palette = "extended"
+)
+
+str(iris_encodings)
+```
+
+```{r}
+#| eval: false
+
+ggplot(
+  iris,
+  aes(
+    x = Petal.Length,
+    y = Petal.Width,
+    colour = Species
+  )
+) +
+  geom_point(size = 2.5) +
+  scale_colour_scientivis(
+    palette = "extended",
+    keys = levels(iris$Species),
+    name = "Species"
+  ) +
+  labs(
+    x = "Petal length (cm)",
+    y = "Petal width (cm)"
+  ) +
+  theme_scientivis(
+    layout = "compact",
+    base_size = 12
+  )
+```
+
+## Customizing labels, scales, and legends
+
+A scientific figure should communicate its
+quantities without requiring the reader to
+inspect the code through which it was constructed.
+
+Informative labels, appropriate scales, and
+well-organized legends contribute directly
+to this objective.
+
+Although these components are frequently
+regarded as presentation details, some
+modifications can affect the scientific
+interpretation of the figure.
+
+### Informative scientific labels
+
+Variable names within a dataset are often
+chosen for computational convenience rather
+than scientific communication.
+
+For example, the variable names `wt` and
+`mpg` in the `mtcars` dataset are convenient
+within R code but provide limited information
+to an unfamiliar reader.
+
+The `labs()` function allows descriptive
+labels to be supplied independently of the
+original variable names.
+
+```{r}
+#| eval: false
+
+vehicle_final +
+  labs(
+    title = "Vehicle weight and fuel economy",
+    subtitle = "Observations from 32 automobiles",
+    x = "Vehicle weight (1,000 lb)",
+    y = "Fuel economy (miles per US gallon)",
+    colour = "Transmission",
+    shape = "Transmission",
+    caption = "Data source: mtcars, distributed with R."
+  )
+```
+
+Titles should identify the subject of the
+figure without making conclusions that are
+not supported by the analysis.
+
+For manuscript figures, an internal title
+may be unnecessary when the publication
+provides a separate descriptive caption.
+
+### Mathematical notation
+
+Scientific quantities are frequently
+represented using mathematical notation.
+
+R supports mathematical expressions in
+graphical labels through `expression()`.
+
+```{r}
+#| eval: false
+
+expression(
+  hat(SE)(bar(Y))
+)
+```
+
+A mathematical axis label can describe a derived quantity compactly. The example uses the standard error $1/\sqrt{n}$ for a sample mean with unit standard deviation.
+
+```{r}
+precision_data <- data.frame(
+  n = seq(10, 500, by = 5)
+)
+
+precision_data$se <- 1 / sqrt(
+  precision_data$n
+)
+```
+
+```{r}
+#| label: fig-label-mathematical
+#| fig-cap: "The theoretical standard error of the sample mean under independent sampling from a population with unit variance."
+#| fig-alt: "A decreasing curve showing standard error equal to one divided by the square root of sample size. The decrease is initially rapid and becomes more gradual as sample size increases."
+#| fig-width: 6.5
+#| fig-height: 4.2
+
+ggplot(
+  precision_data,
+  aes(x = n, y = se)
+) +
+  geom_line(
+    colour = "#C65A16",
+    linewidth = 1
+  ) +
+  labs(
+    x = expression("Sample size (" * n * ")"),
+    y = expression(SE(bar(Y))),
+    subtitle = expression(sigma == 1)
+  ) +
+  theme_scientivis("compact")
+```
+
+```{r}
+#| eval: false
+
+vehicle_final +
+  scale_x_continuous(
+    breaks = seq(1, 6, by = 1),
+    labels = function(x) {
+      sprintf("%.1f", x)
+    }
+  ) +
+  scale_y_continuous(
+    breaks = seq(10, 35, by = 5)
+  )
+```
+
+Excessive decimal places may suggest
+a degree of precision that is not
+supported by the data or analytical
+procedure.
+
+### Scale transformations
+
+A positional scale may apply a
+mathematical transformation before
+displaying numerical values.
+
+For positive quantities spanning
+several orders of magnitude, a
+logarithmic scale can be useful.
+
+The following dataset represents
+the function over a range of
+positive values.
+
+```{r}
+scale_data <- data.frame(
+  x = 10^seq(
+    from = 0,
+    to = 3,
+    length.out = 200
+  )
+)
+
+scale_data$y <- scale_data$x^(-2)
+```
+
+```{r}
+scale_base <- ggplot(
+  scale_data,
+  aes(x = x, y = y)
+) +
+  geom_line(
+    colour = "#C65A16",
+    linewidth = 1
+  ) +
+  labs(
+    x = expression(x),
+    y = expression(f(x) == x^{-2})
+  ) +
+  theme_scientivis("compact")
+```
+
+```{r}
+#| label: fig-scale-transformations
+#| fig-cap: "The same mathematical function represented using ordinary and logarithmic positional scales."
+#| fig-subcap:
+#|   - "Ordinary linear scales."
+#|   - "Logarithmic scales on both axes."
+#| fig-alt:
+#|   - "A rapidly decreasing inverse-square curve concentrated near the left boundary of the plot, with most values appearing close to zero."
+#|   - "The inverse-square relationship displayed on logarithmic axes as a straight descending line with slope minus two in log-transformed coordinates."
+#| layout-ncol: 2
+#| fig-width: 5.5
+#| fig-height: 4.2
+
+scale_base
+
+scale_base +
+  scale_x_log10() +
+  scale_y_log10()
+```
+
+However, the transformation changes
+the graphical representation of
+that relationship.
+
+Consequently, the relationship is
+linear in logarithmic coordinates,
+with slope equal to minus two.
+
+Logarithmic scales can therefore
+reveal multiplicative relationships
+and power-law behavior that are
+difficult to examine using ordinary
+linear scales.
+
+A logarithmic scale requires
+strictly positive values for
+finite transformed coordinates.
+
+Zero and negative observations
+cannot be represented directly
+on an ordinary logarithmic scale.
+
+Such observations should not be
+silently removed or modified
+merely to obtain a desired
+graphical appearance.
+
+### Scale limits and coordinate zooming
+
+Restricting the visible region
+of a figure is sometimes useful.
+
+However, restricting scale limits
+and restricting the coordinate
+viewing region are distinct
+operations in ggplot2.
+
+With the default out-of-bounds
+handling, positional scale limits
+can exclude observations before
+certain statistical computations
+are performed.
+
+Coordinate limits instead restrict
+the displayed region without
+excluding observations from the
+statistical layer.
+
+This distinction is particularly
+important for fitted regression
+relationships and other computed
+graphical summaries.
+
+We illustrate the difference using
+the vehicle data introduced earlier.
+
+Compare two displays of the same window. Default scale limits remove rows before this smoother is fit. Coordinate zoom retains them. The scale example suppresses the expected warnings from deliberate removal.
+
+```{r}
+zoom_base <- ggplot(
+  vehicle_data,
+  aes(
+    x = weight,
+    y = fuel_economy
+  )
+) +
+  geom_point(
+    colour = "grey40",
+    size = 2.4
+  ) +
+  geom_smooth(
+    method = "lm",
+    formula = y ~ x,
+    se = FALSE,
+    colour = "#C65A16",
+    linewidth = 1
+  ) +
+  labs(
+    x = "Vehicle weight (1,000 lb)",
+    y = "Fuel economy (mpg)"
+  ) +
+  theme_scientivis("compact")
+```
+
+```{r}
+#| label: fig-scale-coordinate-limits
+#| fig-cap: "Comparison of scale restriction and coordinate zooming. Scale limits exclude observations outside the selected range from the fitted statistical layer under default handling, whereas coordinate zooming retains the full-data regression."
+#| fig-subcap:
+#|   - "Scale limits: restricted-data regression."
+#|   - "Coordinate limits: full-data regression."
+#| fig-alt:
+#|   - "Vehicle fuel economy plotted over weights from approximately two to four thousand pounds, with a regression fitted using observations inside that range."
+#|   - "The same viewing region, but with a regression fitted using all 32 vehicles, including observations outside the displayed region."
+#| layout-ncol: 2
+#| fig-width: 5.5
+#| fig-height: 4.2
+#| warning: false
+
+zoom_base +
+  scale_x_continuous(
+    limits = c(2, 4)
+  )
+
+zoom_base +
+  coord_cartesian(
+    xlim = c(2, 4)
+  )
+```
+
+The scale-restriction example
+intentionally removes out-of-range
+observations under the default
+scale behavior.
+
+Warnings associated with this
+demonstration are suppressed in
+the rendered figure because the
+exclusion is deliberate.
+
+In ordinary analytical work,
+warnings concerning removed
+observations should be examined
+rather than routinely suppressed.
+
+The coordinate-zoom example
+retains the full dataset when
+fitting the regression model.
+
+@fig-scale-coordinate-limits compares the two displays. @tbl-scale-coordinate-limits gives the coefficients from separate base R fits.
+
+```{r}
+zoom_full_model <- lm(
+  fuel_economy ~ weight,
+  data = vehicle_data
+)
+
+zoom_restricted_model <- lm(
+  fuel_economy ~ weight,
+  data = subset(
+    vehicle_data,
+    weight >= 2 & weight <= 4
+  )
+)
+
+zoom_comparison <- data.frame(
+  analysis = c(
+    "Full dataset",
+    "Restricted dataset"
+  ),
+  observations = c(
+    nobs(zoom_full_model),
+    nobs(zoom_restricted_model)
+  ),
+  intercept = c(
+    unname(coef(zoom_full_model)[1]),
+    unname(coef(zoom_restricted_model)[1])
+  ),
+  slope = c(
+    unname(coef(zoom_full_model)[2]),
+    unname(coef(zoom_restricted_model)[2])
+  )
+)
+```
+
+```{r}
+#| label: tbl-scale-coordinate-limits
+#| tbl-cap: "Regression coefficients obtained from the full and restricted vehicle datasets."
+#| echo: false
+
+knitr::kable(
+  zoom_comparison,
+  digits = 3
+)
+```
+
+When the scientific objective
+requires analysis of a restricted
+dataset, the restriction should
+preferably be defined explicitly
+during data preparation.
+
+### Transformations and statistical computation
+
+Scale transformations may also
+affect quantities computed by
+statistical layers.
+
+For example, logarithmic
+positional transformations
+are applied before many
+statistical transformations
+in the ggplot2 workflow.
+
+A linear regression fitted
+through a statistical layer
+after applying a logarithmic
+horizontal scale may therefore
+represent a relationship
+involving the logarithm of
+the predictor rather than
+its original numerical value.
+
+Fit the intended model in its chosen coordinates and store its predictions when changing only the display scale.
+
+This separates the statistical
+specification from the choice
+of graphical scales.
+
+### Organizing legends
+
+A legend explains the relationship
+between scientific categories or
+quantities and their graphical
+encodings.
+
+Effective legends should identify
+the represented variables without
+introducing unnecessary repetition.
+
+The vehicle figure uses both color
+and point shape to represent
+transmission type.
+
+A common title for the corresponding
+scales helps produce a coherent
+legend.
+
+```{r}
+#| eval: false
+
+vehicle_final +
+  labs(
+    colour = "Transmission type",
+    shape = "Transmission type"
+  )
+```
+
+For example, the species-specific
+boxplot constructed in Section 2.5
+identifies each species directly
+along the horizontal axis.
+
+In that representation, the
+additional species legend can
+be removed without losing the
+category identities.
+
+```{r}
+#| eval: false
+
+iris_standard_fill +
+  theme(
+    legend.position = "none"
+  )
+```
+
+### Ordering graphical categories
+
+The ordering of categories may
+communicate scientific structure.
+
+For example, categories may
+represent increasing treatment
+levels, chronological stages,
+or ordered experimental conditions.
+
+Such ordering should be established
+explicitly when it is scientifically
+meaningful.
+
+In R, factor levels provide a
+convenient mechanism for specifying
+categorical order.
+
+Changing factor levels controls default display order and can change the reference category of a regression with treatment contrasts. Attach named colors to identities when changing the order.
+
+```{r}
+ordered_vehicle_data <- vehicle_data
+
+ordered_vehicle_data$transmission <- factor(
+  ordered_vehicle_data$transmission,
+  levels = c("Manual", "Automatic")
+)
+
+levels(
+  ordered_vehicle_data$transmission
+)
+```
+
+It does not change the group
+membership of any observation.
+
+Named color and shape specifications
+can help preserve category
+encodings when category order
+changes.
+
+However, graphical ordering
+should be distinguished from
+the construction of statistical
+model contrasts.
+
+Changing factor levels may
+affect the reference category
+used by a subsequent model
+fit.
+
+### Missing values and graphical scales
+
+For the discrete scale shown below, missing color values use `na.value`. This assigns a display color. Missing coordinates can still cause a row to be omitted, and the underlying data remain unchanged.
+
+Missing observations and missing
+category information require
+appropriate scientific treatment.
+
+A graphical scale may determine
+how missing aesthetic values
+are displayed.
+
+For example, the ScientiVis
+color-scale interface provides
+the argument `na.value`.
+
+```{r}
+#| eval: false
+
+scale_colour_scientivis(
+  palette = "extended",
+  keys = levels(iris$Species),
+  name = "Species",
+  na.value = "#777777"
+)
+```
+
+## Reusing and modifying figures
+
+Scientific figures frequently undergo several
+revisions during the development of a research
+article, technical report, or academic presentation.
+
+These revisions may involve changes to typography,
+graphical dimensions, labels, legends, colors,
+or other presentation properties.
+
+Reconstructing a figure independently for each
+communication environment can introduce unnecessary
+duplication and increase the possibility of
+scientific inconsistency.
+
+The object-oriented graphical workflow supported
+by ggplot2 provides a convenient alternative.
+
+A graphical representation can be stored as an
+R object and subsequently modified without
+reconstructing its complete specification.
+
+### Storing a graphical object
+
+Consider the vehicle measurements introduced
+in Section 2.3.
+
+We construct a common graphical object containing
+the observations, scientific mappings, graphical
+elements, and explicit category encodings.
+
+```{r}
+vehicle_common <- ggplot(
+  vehicle_data,
+  aes(
+    x = weight,
+    y = fuel_economy,
+    colour = transmission,
+    shape = transmission
+  )
+) +
+  geom_point(
+    size = 2.5,
+    alpha = 0.85
+  ) +
+  scale_colour_manual(
+    values = c(
+      Automatic = "#0072B2",
+      Manual = "#D55E00"
+    )
+  ) +
+  scale_shape_manual(
+    values = c(
+      Automatic = 16,
+      Manual = 17
+    )
+  ) +
+  labs(
+    x = "Vehicle weight (1,000 lb)",
+    y = "Fuel economy (mpg)",
+    colour = "Transmission",
+    shape = "Transmission"
+  )
+```
+
+The object `vehicle_common` contains the common
+graphical specification.
+
+It can be displayed directly or used as the
+starting point for subsequent graphical
+modifications.
+
+Assigning the graphical expression to an object
+does not export the figure or require that
+the figure be displayed immediately.
+
+### Constructing alternative presentations
+
+Suppose that the figure is required for both
+a scientific manuscript and an oral presentation.
+
+The manuscript version may require restrained
+typography and a compact layout.
+
+The presentation version may require larger
+text and a more prominent title.
+
+Both versions can be derived from the same
+graphical object.
+
+Derive manuscript and presentation objects from one common scatterplot. Printing the two objects will apply the visual settings without changing the plotted observations.
+
+```{r}
+vehicle_article <- vehicle_common +
+  theme_scientivis(
+    layout = "compact",
+    base_size = 10
+  ) +
+  theme(
+    legend.position = "bottom"
+  )
+
+vehicle_slides <- vehicle_common +
+  theme_scientivis(
+    layout = "standard",
+    base_size = 16
+  ) +
+  labs(
+    title = "Vehicle weight and fuel economy"
+  ) +
+  theme(
+    legend.position = "bottom"
+  )
+```
+
+The differences arise from their theme
+specifications, typography, and title
+configuration.
+
+The common graphical object remains
+available for constructing additional
+representations.
+
+These examples illustrate presentation
+choices rather than universal publication
+standards.
+
+The appropriate typography and graphical
+dimensions depend on the intended medium.
+
+### Understanding independent modifications
+
+Adding a graphical component to an existing
+ggplot2 object and assigning the result to
+a new object permits alternative specifications
+to be maintained independently.
+
+```{r}
+vehicle_bottom <- vehicle_article +
+  theme(
+    legend.position = "bottom"
+  )
+
+vehicle_right <- vehicle_article +
+  theme(
+    legend.position = "right"
+  )
+```
+
+Adding a model layer changes the scientific content. In this example the layer supplies its own positional mappings to fit a single pooled line.
+
+```{r}
+vehicle_with_model <- vehicle_article +
+  geom_smooth(
+    data = vehicle_data,
+    mapping = aes(
+      x = weight,
+      y = fuel_economy
+    ),
+    inherit.aes = FALSE,
+    method = "lm",
+    formula = y ~ x,
+    colour = "#333333",
+    fill = "grey70",
+    se = TRUE,
+    level = 0.95
+  )
+```
+
+The resulting object retains the original
+observations and introduces a pooled
+regression relationship with nominal
+pointwise 95% confidence intervals for
+the conditional mean.
+
+Consequently, `vehicle_article` and
+`vehicle_with_model` do not represent
+identical scientific content.
+
+Their relationship is that of a common
+graphical representation and an extended
+representation.
+
+When maintaining alternative figures,
+the researcher should distinguish between
+presentation modifications and additions
+or changes to scientific content.
+
+### Reusing precomputed scientific quantities
+
+A stored graphical object may contain
+statistical layers that perform calculations
+when the figure is built or rendered.
+
+For example, a regression layer constructed
+using `geom_smooth()` may refit the
+corresponding statistical model during
+subsequent graphical construction.
+
+For inexpensive exploratory analyses,
+this behavior is often convenient.
+
+For computationally demanding statistical
+procedures, however, repeatedly calculating
+the same quantities may be unnecessary.
+
+An alternative approach is to perform
+the statistical computation explicitly,
+retain the resulting quantities, and
+construct graphical representations
+from those stored results.
+
+We illustrate this approach using a
+simple linear regression model.
+
+For exact reuse of this fitted relationship, store the model predictions and nominal pointwise confidence limits. These limits concern the fitted mean under the linear-model assumptions. A prediction interval for a new observation is a different quantity.
+
+```{r}
+reuse_model <- lm(
+  fuel_economy ~ weight,
+  data = vehicle_data
+)
+
+reuse_grid <- data.frame(
+  weight = seq(
+    min(vehicle_data$weight),
+    max(vehicle_data$weight),
+    length.out = 100
+  )
+)
+
+reuse_intervals <- predict(
+  reuse_model,
+  newdata = reuse_grid,
+  interval = "confidence",
+  level = 0.95
+)
+
+vehicle_predictions <- data.frame(
+  weight = reuse_grid$weight,
+  estimate = reuse_intervals[, "fit"],
+  lower = reuse_intervals[, "lwr"],
+  upper = reuse_intervals[, "upr"]
+)
+
+head(vehicle_predictions)
+```
+
+```{r}
+vehicle_precomputed <- ggplot(
+  vehicle_data,
+  aes(
+    x = weight,
+    y = fuel_economy
+  )
+) +
+  geom_ribbon(
+    data = vehicle_predictions,
+    mapping = aes(
+      x = weight,
+      ymin = lower,
+      ymax = upper
+    ),
+    inherit.aes = FALSE,
+    fill = "grey70",
+    alpha = 0.45
+  ) +
+  geom_point(
+    colour = "grey40",
+    size = 2.3
+  ) +
+  geom_line(
+    data = vehicle_predictions,
+    mapping = aes(
+      x = weight,
+      y = estimate
+    ),
+    inherit.aes = FALSE,
+    colour = "#C65A16",
+    linewidth = 1
+  ) +
+  labs(
+    x = "Vehicle weight (1,000 lb)",
+    y = "Fuel economy (mpg)"
+  )
+```
+
+The same graphical specification can
+be displayed under different ScientiVis
+themes.
+
+```{r}
+#| label: fig-reuse-precomputed
+#| fig-cap: "Two visual presentations of the same precomputed regression estimates and nominal pointwise 95% confidence intervals for the conditional mean."
+#| fig-subcap:
+#|   - "Compact layout."
+#|   - "Standard layout."
+#| fig-alt:
+#|   - "Observed vehicle measurements with a downward-sloping regression line and shaded confidence ribbon, displayed using the Compact layout."
+#|   - "The same observations, regression predictions, and confidence limits displayed using the Standard layout. The statistical quantities are unchanged."
+#| layout-ncol: 2
+#| fig-width: 6
+#| fig-height: 4.5
+
+vehicle_precomputed +
+  theme_scientivis("compact")
+
+vehicle_precomputed +
+  theme_scientivis("standard")
+```
+
+Both figures use the same stored regression
+predictions and confidence limits.
+
+The graphical layers represent these
+quantities directly rather than estimating
+the regression coefficients during
+graphical construction.
+
+This distinction becomes particularly
+important when the analytical results
+are obtained through numerical optimization,
+simulation, resampling, or other expensive
+computational procedures.
+
+### Constructing reusable graphical functions
+
+When similar graphical operations must
+be applied repeatedly, it may be useful
+to define a graphical function.
+
+A function can accept a common graphical
+object and selected presentation arguments.
+
+```{r}
+style_scientific_plot <- function(
+  plot,
+  layout = "compact",
+  base_size = 11,
+  legend_position = "bottom"
+) {
+  plot +
+    theme_scientivis(
+      layout = layout,
+      base_size = base_size
+    ) +
+    theme(
+      legend.position = legend_position
+    )
+}
+```
+
+```{r}
+vehicle_restyled <- style_scientific_plot(
+  plot = vehicle_common,
+  layout = "compact",
+  base_size = 12
+)
+```
+
+```{r}
+iris_restyled <- style_scientific_plot(
+  plot = iris_standard_colour,
+  layout = "compact",
+  base_size = 12
+)
+```
+
+They also reduce the number of locations
+in which shared presentation settings
+must be modified.
+
+Nevertheless, a common styling procedure
+should not prevent individual figures
+from receiving adjustments required by
+their scientific content.
+
+### Preserving graphical objects and numerical results
+
+R objects can be serialized to files
+using `saveRDS()`.
+
+For example, the stored regression
+predictions may be preserved as follows.
+
+Save predictions separately from the plot. An RDS file stores one R object and should be rechecked when package or R versions change.
+
+```{r}
+#| eval: false
+
+saveRDS(
+  vehicle_predictions,
+  file = "vehicle_predictions.rds"
+)
+```
+
+```{r}
+#| eval: false
+
+restored_predictions <- readRDS(
+  "vehicle_predictions.rds"
+)
+```
+
+```{r}
+#| eval: false
+
+saveRDS(
+  vehicle_precomputed,
+  file = "vehicle_plot.rds"
+)
+
+restored_plot <- readRDS(
+  "vehicle_plot.rds"
+)
+```
+
+Serialized graphical objects can be
+useful for short-term reuse within
+compatible computational environments.
+
+However, they should not serve as
+the sole permanent record of a
+scientific graphical workflow.
+
+Changes in R, ggplot2, ScientiVis,
+or associated dependencies may
+affect the ability to restore or
+render previously serialized objects.
+
+For long-term reproducibility,
+researchers should preserve the
+relevant data, scientific results,
+construction code, and software
+environment information.
+
+
+
+## Saving publication-quality graphics
+
+A graphical representation displayed within an R
+session is not necessarily ready for publication.
+
+Scientific journals, technical reports, academic
+presentations, and digital publications may impose
+different requirements concerning graphical formats,
+physical dimensions, resolution, typography, and
+background settings.
+
+Exporting a figure should therefore be regarded as
+a documented stage of the scientific graphical
+workflow.
+
+### Vector and raster graphics
+
+Graphical output formats can be broadly classified
+as vector or raster formats.
+
+Vector graphics represent graphical elements using
+mathematical descriptions of lines, curves, shapes,
+and other objects.
+
+Raster graphics represent an image through a
+rectangular arrangement of pixels.
+
+| Format | Principal representation | Typical application |
+|--------|--------------------------|---------------------|
+| PDF | Vector-capable | Scientific manuscripts and reports |
+| SVG | Vector-capable | Web publications and editable graphics |
+| PNG | Raster | Digital documents and presentations |
+| TIFF | Raster | Scientific journal submissions |
+| JPEG | Raster | Photographs and image-based material |
+
+Vector-capable formats may also contain embedded
+raster elements.
+
+A figure with a width of 85 mm occupies
+approximately 3.35 inches.
+
+Such a width may be appropriate for some
+single-column manuscript layouts, although
+publication requirements vary.
+
+Changing the aspect ratio may influence the
+visual perception of relationships, graphical
+spacing, and the readability of annotations.
+
+Consequently, graphical dimensions should
+not be selected solely according to the
+available space.
+
+They should also accommodate the scientific
+structure of the figure.
+
+### Raster resolution
+
+For a raster image at a fixed physical size, multiply each dimension in inches by the resolution in pixels per inch. @tbl-export-resolution shows the calculation for a six-inch by four-inch figure.
+
+Raster resolution is commonly specified in
+dots per inch (DPI), although the corresponding
+digital image dimensions are expressed in pixels.
+
+Increasing the resolution increases the
+number of pixels used to represent the
+figure at a specified physical size.
+
+It does not increase the precision of the
+underlying scientific measurements or
+statistical estimates.
+
+
+
+```{r}
+#| label: tbl-export-resolution
+#| tbl-cap: "Nominal pixel dimensions of a six-inch by four-inch figure at different raster resolutions."
+#| echo: false
+
+export_resolution <- data.frame(
+  resolution_dpi = c(96, 150, 300, 600)
+)
+
+export_resolution$width_pixels <-
+  6 * export_resolution$resolution_dpi
+
+export_resolution$height_pixels <-
+  4 * export_resolution$resolution_dpi
+
+export_resolution$total_megapixels <-
+  export_resolution$width_pixels *
+  export_resolution$height_pixels / 1e6
+
+knitr::kable(
+  export_resolution,
+  digits = 2,
+  col.names = c(
+    "Resolution (DPI)",
+    "Width (pixels)",
+    "Height (pixels)",
+    "Megapixels"
+  )
+)
+```
+
+A higher resolution is not a substitute
+for appropriate typography, line widths,
+graphical dimensions, or scientific
+clarity.
+
+### Preparing a figure for export
+
+We return to the vehicle scatterplot
+developed in the preceding sections.
+
+Rather than reconstructing the figure,
+we derive an export-oriented presentation
+from the common graphical object.
+
+```{r}
+vehicle_export <- vehicle_common +
+  theme_scientivis(
+    layout = "compact",
+    base_size = 11
+  ) +
+  theme(
+    legend.position = "bottom",
+    plot.margin = margin(
+      t = 8,
+      r = 10,
+      b = 8,
+      l = 8
+    )
+  )
+```
+
+### Exporting a vector figure
+
+The `ggsave()` function provides a
+convenient interface for exporting
+ggplot2 objects.
+
+
+
+Use an explicit plot object and device. In an ordinary render the export examples are displayed without writing files.
+
+```{r}
+#| eval: false
+
+dir.create(
+  "figures",
+  showWarnings = FALSE,
+  recursive = TRUE
+)
+
+ggsave(
+  filename = "figures/vehicle_scatterplot.pdf",
+  plot = vehicle_export,
+  device = "pdf",
+  width = 6,
+  height = 4,
+  units = "in",
+  bg = "white"
+)
+```
+
+The `plot` argument identifies the
+graphical object to be exported.
+
+The `width`, `height`, and `units`
+arguments establish the intended
+physical dimensions.
+
+The `bg` argument specifies the
+graphics-device background.
+
+Explicitly identifying the graphical
+object avoids accidentally exporting
+a different figure that happened
+to be displayed most recently.
+
+### Exporting a raster figure
+
+The same graphical object may be
+exported in PNG format.
+
+```{r}
+#| eval: false
+
+ggsave(
+  filename = "figures/vehicle_scatterplot.png",
+  plot = vehicle_export,
+  device = "png",
+  width = 6,
+  height = 4,
+  units = "in",
+  dpi = 300,
+  bg = "white"
+)
+```
+
+The exported files need not be
+visually identical at the pixel
+level because rendering devices
+may handle graphical elements
+differently.
+
+### Exporting to journal-specific dimensions
+
+Some scientific journals specify
+figure dimensions in millimeters.
+
+The graphical export procedure
+can accommodate these requirements
+directly.
+
+Publication instructions may specify millimeters. Assess readability using the actual output at its intended size.
+
+```{r}
+#| eval: false
+
+ggsave(
+  filename = "figures/vehicle_single_column.pdf",
+  plot = vehicle_export,
+  device = "pdf",
+  width = 85,
+  height = 65,
+  units = "mm",
+  bg = "white"
+)
+```
+
+Inspect the figure at its intended publication size. The narrow preview below uses shorter labels and smaller type. Apply those changes to the object supplied to `ggsave()` if the unadjusted export is too crowded.
+
+### Graphical dimensions and readability
+
+Compare @fig-export-narrow with @fig-export-wide at their designed sizes.
+
+The same graphical object may
+have different practical
+presentation requirements at
+different physical dimensions.
+
+The following two figures illustrate a narrow manuscript layout and a wider report layout.
+
+```{r}
+#| label: fig-export-narrow
+#| fig-cap: "A narrow manuscript-oriented representation of vehicle weight and fuel economy."
+#| fig-alt: "Compact scatterplot of fuel economy against vehicle weight, with automatic and manual vehicles distinguished by color and shape. Short axis labels and a legend beneath the panel accommodate the narrow figure width."
+#| fig-width: 3.35
+#| fig-height: 3.2
+#| out-width: "50%"
+
+vehicle_narrow <- vehicle_common +
+  labs(
+    x = "Weight (1,000 lb)",
+    y = "Fuel economy (mpg)"
+  ) +
+  theme_scientivis(
+    layout = "compact",
+    base_size = 9
+  ) +
+  theme(
+    legend.position = "bottom",
+    legend.title = element_blank()
+  )
+
+vehicle_narrow
+```
+
+```{r}
+#| label: fig-export-wide
+#| fig-cap: "A wider report-oriented representation of the same vehicle measurements."
+#| fig-alt: "Wide scatterplot displaying the same vehicle measurements and transmission encodings. The additional horizontal space accommodates larger text, a descriptive title, and a legend to the right of the panel."
+#| fig-width: 7
+#| fig-height: 4.5
+
+vehicle_wide <- vehicle_common +
+  labs(
+    title = "Vehicle weight and fuel economy"
+  ) +
+  theme_scientivis(
+    layout = "compact",
+    base_size = 12
+  ) +
+  theme(
+    legend.position = "right"
+  )
+
+vehicle_wide
+```
+
+These two displays use the same observations and encodings. Their text sizes, labels, and legend positions suit different page widths.
+
+Simply reducing the dimensions of a
+large figure may not produce an
+effective narrow-column representation.
+
+Purposeful adaptation is often
+necessary.
+
+### Background settings
+
+The appearance of a graphical
+background may influence the
+readability of a figure when it
+is inserted into another document.
+
+A white background is often
+appropriate for conventional
+scientific manuscripts.
+
+Transparent backgrounds may be
+useful when integrating figures
+into presentations or other
+graphical compositions.
+
+A transparent export requires a supporting device and transparent theme backgrounds. Legend keys and other filled elements can still be opaque.
+
+```{r}
+#| eval: false
+
+vehicle_transparent <- vehicle_export +
+  theme(
+    plot.background = element_rect(
+      fill = "transparent",
+      colour = NA
+    ),
+    panel.background = element_rect(
+      fill = "transparent",
+      colour = NA
+    ),
+    legend.background = element_rect(
+      fill = "transparent",
+      colour = NA
+    ),
+    legend.box.background = element_rect(
+      fill = "transparent",
+      colour = NA
+    )
+  )
+
+ggsave(
+  filename = "figures/vehicle_transparent.png",
+  plot = vehicle_transparent,
+  width = 6,
+  height = 4,
+  units = "in",
+  dpi = 300,
+  bg = "transparent"
+)
+```
+
+Other filled graphical elements
+may remain opaque if their
+backgrounds are specified separately.
+
+The exported figure should therefore
+be inspected against the actual
+background on which it will be used.
+
+Transparent backgrounds do not
+automatically guarantee appropriate
+contrast or readability.
+
+### Fonts and graphical portability
+
+Font selection affects the
+appearance and readability of
+scientific graphics.
+
+ScientiVis allows the base
+font family to be specified through
+the `base_family` argument of
+`theme_scientivis()`.
+
+```{r}
+#| eval: false
+
+vehicle_common +
+  theme_scientivis(
+    layout = "compact",
+    base_size = 11,
+    base_family = "sans"
+  )
+```
+
+Font embedding or other appropriate
+font-handling procedures may be
+required by particular publishers.
+
+The researcher should inspect the
+exported graphical file rather
+than assume that its typography
+will match the interactive R display.
+
+### Reproducible export specifications
+
+Scientific figures often need to
+be regenerated during manuscript
+revision.
+
+Recording export specifications
+within the analytical code reduces
+the possibility of unintended
+changes in dimensions, file
+formats, or graphical appearance.
+
+For example, a collection of
+export settings may be stored in
+a named list.
+
+Use one named list of device settings across several exports.
+
+```{r}
+vehicle_export_settings <- list(
+  width = 6,
+  height = 4,
+  units = "in",
+  dpi = 300,
+  bg = "white"
+)
+```
+
+```{r}
+#| eval: false
+
+do.call(
+  ggsave,
+  c(
+    list(
+      filename = "figures/vehicle_final.png",
+      plot = vehicle_export,
+      device = "png"
+    ),
+    vehicle_export_settings
+  )
+)
+```
+
+Both components can be examined
+and modified explicitly.
+
+For a research project containing
+many related figures, common
+export settings may be maintained
+within a shared graphical script.
+
+However, individual figures may
+require different dimensions or
+other specifications according
+to their scientific content.
+
+### Inspecting the exported figure
+
+Open the exported file and check its dimensions, labels and visible marks at the intended size. [Chapter 6](06-publication-graphics.qmd) provides the full inspection workflow.
+
+## Summary and practical exercises
+
+### Chapter summary
+
+Separate scientific inputs from presentation settings. Check grouping and layer-specific mappings, and retain the plotting object and export settings so you can regenerate a figure at its intended size.
+
+### Learning outcomes
+
+After completing this chapter, the reader
+should be able to:
+
+1. Load and inspect the required R
+   packages.
+
+2. Construct graphical representations
+   using the layered grammar of graphics.
+
+3. Specify global and local aesthetic
+   mappings.
+
+4. Combine observed and derived scientific
+   quantities within a single figure.
+
+5. Apply ScientiVis themes, palettes,
+   and graphical scales.
+
+6. Customize scientific labels, scales,
+   legends, and grouping specifications.
+
+7. Distinguish scale restriction from
+   coordinate zooming.
+
+8. Reuse graphical objects and stored
+   statistical results.
+
+9. Export figures using explicitly
+   documented graphical specifications.
+
+### Core practical exercises
+
+Load the required packages before
+beginning the exercises.
+
+```{r}
+#| eval: false
+
+library(ggplot2)
+library(scientivis)
+```
+
+#### Exercise 2.1: Constructing a scientific scatterplot
+
+Use the `airquality` dataset distributed
+with R.
+
+The objective is to investigate the
+relationship between temperature and
+ozone concentration.
+
+a. Examine the available variables
+   and their measurement units using
+   the dataset documentation.
+
+b. Determine the number of observations
+   with missing temperature or ozone
+   measurements.
+
+c. Construct an analytical dataset
+   containing observations for which
+   both measurements are available.
+
+d. Construct a scatterplot of ozone
+   concentration against temperature.
+
+e. Apply the ScientiVis Compact
+   theme and supply informative
+   scientific labels.
+
+Describe the relationship visible
+in the resulting figure.
+
+Explain why excluding incomplete
+observations from the graphical
+representation does not, by itself,
+resolve the statistical consequences
+of missing data.
+
+#### Exercise 2.2: Global and local aesthetic mappings
+
+Use the `iris` dataset.
+
+Construct a scatterplot of sepal
+length against petal length.
+
+a. Map species membership to both
+   color and point shape.
+
+b. Add separate fitted linear
+   regression relationships for
+   each species.
+
+c. Construct a second representation
+   containing a single pooled
+   regression relationship.
+
+d. Preserve the species-specific
+   encodings in the point layer
+   of both figures.
+
+Apply the same ScientiVis theme
+and positional scales to both
+representations.
+
+Explain how the grouping
+specifications affect the scientific
+quantities represented by the
+regression layers.
+
+#### Exercise 2.3: Combining observed and estimated quantities
+
+Use the `iris` dataset to investigate
+petal length across species.
+
+For each species, calculate:
+
+a. The number of observations.
+
+b. The sample mean.
+
+c. The estimated standard error.
+
+d. A nominal 95% Student t confidence
+   interval for the population mean
+   under the usual independent
+   normal sampling assumptions.
+
+Store the results in a separate
+summary data frame.
+
+Construct a figure containing
+individual measurements, sample
+means, and confidence intervals.
+
+Use horizontal jitter to reduce
+overlap among individual measurements,
+while preserving their vertical
+positions.
+
+Apply a ScientiVis theme and
+distinguish observed and derived
+quantities through appropriate
+graphical properties.
+
+Explain why the individual observations
+and confidence intervals represent
+different scientific information.
+
+#### Exercise 2.4: Themes, palettes, and scales
+
+Use the following graphical
+specification as a starting point.
+
+```{r}
+#| eval: false
+
+exercise_iris <- ggplot(
+  iris,
+  aes(
+    x = Petal.Length,
+    y = Petal.Width,
+    colour = Species,
+    shape = Species
+  )
+) +
+  geom_point(size = 2.5)
+```
+
+a. Examine the available ScientiVis
+   themes using `scientivis_themes()`.
+
+b. Apply two different themes to
+   the common graphical object.
+
+c. Obtain three colors from the
+   extended ScientiVis palette
+   using `scientivis_palette()`.
+
+d. Associate the colors explicitly
+   with species identities and
+   apply them through a manual
+   ggplot2 color scale.
+
+e. Construct an alternative using
+   `scale_colour_scientivis()`.
+
+f. Use `scale_fill_scientivis()` to
+   construct a species-specific
+   boxplot of petal width.
+
+Compare the roles of the theme,
+palette, color scale, and fill scale.
+
+Identify which operations modify
+the scientific quantities and
+which modify their graphical
+representation.
+
+#### Exercise 2.5: Scale transformations and coordinate limits
+
+Use the `mtcars` dataset.
+
+Construct a scatterplot of fuel
+economy against vehicle weight
+and add a pooled fitted linear
+regression relationship.
+
+a. Restrict the horizontal scale
+   to vehicle weights between
+   two and four thousand pounds.
+
+b. Construct an alternative using
+   coordinate zooming over the
+   same horizontal interval.
+
+c. Fit the corresponding full-data
+   and restricted-data regression
+   models explicitly.
+
+d. Compare their sample sizes,
+   intercepts, and slopes.
+
+e. Construct another figure using
+   a logarithmic horizontal scale.
+
+Explain why fitting a statistical
+layer after a logarithmic scale
+transformation may represent a
+different model from the original
+linear regression.
+
+Distinguish graphical zooming,
+data restriction, and statistical
+transformation.
+
+#### Exercise 2.6: Correct graphical grouping
+
+Construct the following illustrative
+longitudinal dataset.
+
+```{r}
+#| eval: false
+
+exercise_trajectory <- data.frame(
+  subject = rep(
+    c("A", "B", "C"),
+    each = 5
+  ),
+  time = rep(
+    1:5,
+    times = 3
+  ),
+  response = c(
+    5, 7, 9, 10, 12,
+    4, 5, 6,  8,  9,
+    9, 8, 7,  6,  5
+  )
+)
+```
+
+a. Construct a line plot that
+   treats all observations as
+   a single group.
+
+b. Construct the intended
+   subject-specific trajectories.
+
+c. Differentiate subjects through
+   color, point shape, and
+   line type.
+
+d. Apply a ScientiVis theme.
+
+e. Construct an alternative
+   representation using separate
+   subject panels.
+
+Explain why the single-group
+representation is scientifically
+inappropriate when the objective
+is to display individual
+subject trajectories.
+
+### Extension exercises
+
+#### Exercise 2.7: Reusing stored scientific results
+
+Use the `mtcars` dataset.
+
+Fit a linear regression model
+relating fuel economy to vehicle
+weight.
+
+Calculate fitted conditional means
+and nominal pointwise 95% confidence
+intervals over 100 equally spaced
+weights within the observed
+covariate range.
+
+Store the resulting scientific
+quantities in a data frame.
+
+Construct a common graphical object
+using the stored predictions and
+confidence limits.
+
+Derive two alternative presentations
+from this object:
+
+a. A compact manuscript-oriented
+   presentation.
+
+b. A presentation-oriented version
+   with larger typography.
+
+Do not refit the model when
+constructing the alternative
+presentations.
+
+Write a reusable R function
+that applies the desired theme,
+base text size, and legend
+position to an existing
+graphical object.
+
+Explain the difference between
+reusing the graphical specification
+and reusing the statistical results.
+
+#### Exercise 2.8: Publication-oriented export
+
+Select a graphical object
+constructed in an earlier exercise.
+
+Export the object using the
+following specifications.
+
+| File | Width | Height | Resolution |
+|------|-------|--------|------------|
+| PDF | 6 in | 4 in | Not applicable to vector elements |
+| PNG | 6 in | 4 in | 300 DPI |
+| PNG | 6 in | 4 in | 600 DPI |
+| PDF | 85 mm | 65 mm | Not applicable to vector elements |
+
+Calculate the nominal pixel
+dimensions of both PNG files.
+
+Examine the exported figures
+at their intended physical sizes.
+
+Determine whether the narrow
+PDF requires adjustments to
+its labels, text sizes, margins,
+or legend placement.
+
+Explain why increasing raster
+resolution does not improve
+the statistical accuracy of
+the represented scientific
+quantities.
+
+### Integrated assignment: one analysis, multiple presentations
+
+The objective of this assignment
+is to develop a reproducible
+scientific graphical workflow
+using the principles introduced
+throughout this chapter.
+
+Select one of the following
+datasets distributed with R:
+
+- `iris`.
+- `mtcars`.
+- `airquality`.
+- `ToothGrowth`.
+
+Examine the documentation for
+the selected dataset before
+constructing graphical
+representations.
+
+#### Part 1: Scientific question and data preparation
+
+Identify a meaningful scientific
+question involving at least one
+quantitative variable.
+
+Where appropriate, incorporate
+a grouping variable.
+
+Prepare an analytical dataset
+and document its measurement
+units, missing observations,
+and transformations.
+
+#### Part 2: Graphical construction
+
+Construct a scientific figure
+using appropriate aesthetic
+mappings and graphical layers.
+
+Include a statistical summary
+or fitted relationship where
+it contributes to the scientific
+question.
+
+Explain the interpretation of
+each graphical layer.
+
+#### Part 3: Visual presentation
+
+Apply a ScientiVis theme
+and an appropriate color
+or fill scale.
+
+Provide scientifically informative
+labels and an interpretable
+legend where required.
+
+Construct two alternative
+presentations from a common
+graphical specification.
+
+One should be intended for
+a scientific manuscript and
+the other for an oral
+presentation.
+
+#### Part 4: Scientific consistency
+
+Identify the scientific quantities
+that must remain unchanged
+between the two presentations.
+
+Verify that the relevant data,
+group identities, statistical
+summaries, units, and uncertainty
+definitions are preserved.
+
+Distinguish intended presentation
+changes from modifications
+of scientific content.
+
+Where derived statistical
+quantities are involved,
+retain their numerical values
+separately from the final
+graphical objects.
+
+#### Part 5: Export and documentation
+
+Export the manuscript-oriented
+figure in PDF format and the
+presentation-oriented figure
+in PNG format.
+
+Specify the physical dimensions,
+resolution where applicable,
+and background settings.
+
+Provide the complete R code
+required to reconstruct both
+figures.
+
+Record the relevant package
+versions and explain the
+scientific interpretation
+of the final graphical
+representations.
+
+### Assignment evaluation criteria
+
+| Criterion | Weight |
+|-----------|-------:|
+| Scientific question and data preparation | 15% |
+| Appropriate mappings and graphical layers | 20% |
+| Statistical interpretation | 15% |
+| ScientiVis styling and visual communication | 15% |
+| Scientific consistency between presentations | 20% |
+| Export quality and reproducibility | 15% |
+| Total | 100% |
+
+The assessment emphasizes the
+complete graphical workflow
+rather than the appearance
+of the final figure alone.
+
+A successful submission should
+demonstrate that visual flexibility
+can be achieved without
+unintentionally changing the
+scientific quantities intended
+for communication.
+
+### Looking ahead
+
+This chapter has established
+the practical foundations of
+graphical construction and
+customization using ScientiVis.
+
+The next chapter examines
+visual identity and graphical
+design in greater detail.
+
+We will investigate the six
+ScientiVis theme layouts,
+color palettes, graphical
+encodings, typography,
+contrast, and accessibility
+considerations.
+
+The objective is to develop
+a coherent visual presentation
+while preserving the scientific
+principles established in
+the preceding chapters.

@@ -1,0 +1,26 @@
+
+# macOS
+.DS_Store
+
+# R and RStudio
+.Rhistory
+.RData
+.Ruserdata
+.Rproj.user/
+.Renviron
+
+# Quarto generated output
+.quarto/
+_book/
+*_cache/
+*_files/
+_freeze/
+
+# Private review materials
+private-review-materials/
+instructor-solutions/
+original-manuscript/
+*.zip
+
+/.quarto/
+**/*.quarto_ipynb

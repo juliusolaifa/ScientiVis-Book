@@ -1,0 +1,65 @@
+---
+toc: false
+page-layout: full
+---
+
+```{=html}
+<article class="cp-landing" aria-labelledby="cp-title">
+  <div class="cp-masthead">
+    <a class="cp-brand" href="index.html" aria-label="ScientiVis textbook home"><img src="assets/identity/scientivis-primary.svg" width="770" height="192" alt="ScientiVis — Scientific Visualization for R"></a>
+    <nav class="cp-top-nav" aria-label="Book overview">
+      <a href="#cp-chapters">Chapters</a>
+      <a href="#cp-reproduce">Reproduce</a>
+      <a href="preface.html">Preface</a>
+    </nav>
+  </div>
+
+  <header class="cp-hero">
+    <div class="cp-hero-copy">
+      <p class="cp-philosophy">Plot <span aria-hidden="true">·</span> Verify <span aria-hidden="true">·</span> Publish</p>
+      <h1 id="cp-title">Scientific Visualization <span>with ScientiVis</span></h1>
+      <p class="cp-subtitle">Principles, Practice, and Reproducible Graphics in R</p>
+      <p class="cp-author">Julius Olaifa</p>
+      <p class="cp-intro">Learn to turn statistical results into clear, reproducible graphics. Work from data and uncertainty through visual design, scientific verification, and publication-ready export.</p>
+      <div class="cp-actions"><a class="cp-button" href="chapters/01-foundations.html">Start reading <span aria-hidden="true">→</span></a><a class="cp-textlink" href="#cp-chapters">Browse chapters</a></div>
+    </div>
+    <figure class="cp-cover">
+      <img src="assets/identity/textbook-cover.png" width="720" height="1080" alt="Navy and teal cover by Julius Olaifa with a schematic uncertainty-interval motif.">
+    </figure>
+  </header>
+
+  <dl class="cp-inventory" aria-label="Textbook inventory">
+    <div><dt>Chapters</dt><dd>6</dd></div>
+    <div><dt>Numbered figures</dt><dd>105</dd></div>
+    <div><dt>Graphical panels</dt><dd>155</dd></div>
+    <div><dt>Exercises</dt><dd>63</dd></div>
+    <div><dt>Integrated assignments</dt><dd>6</dd></div>
+    <div><dt>Public interfaces</dt><dd>53</dd></div>
+  </dl>
+
+  <section class="cp-chapters" aria-labelledby="cp-chapters">
+    <div class="cp-section-heading">
+      <h2 id="cp-chapters">Explore the chapters</h2>
+      <p>For students, instructors, researchers, and practitioners in statistics and the sciences. Basic R and introductory statistics are helpful.</p>
+    </div>
+    <ol class="cp-chapter-list">
+      <li><a href="chapters/01-foundations.html"><span class="cp-number">01</span><span><strong>Foundations of Scientific Visualization</strong><small>Distinguish observations, estimates, and uncertainty before designing a figure.</small></span><span aria-hidden="true" class="cp-arrow">→</span></a></li>
+      <li><a href="chapters/02-getting-started.html"><span class="cp-number">02</span><span><strong>Getting Started with ScientiVis</strong><small>Build layered graphics and preserve their numerical inputs.</small></span><span aria-hidden="true" class="cp-arrow">→</span></a></li>
+      <li><a href="chapters/03-visual-identity.html"><span class="cp-number">03</span><span><strong>Visual Identity</strong><small>Choose coherent themes, palettes, typography, and encodings.</small></span><span aria-hidden="true" class="cp-arrow">→</span></a></li>
+      <li><a href="chapters/04-statistical-graphics.html"><span class="cp-number">04</span><span><strong>Statistical and Scientific Graphics</strong><small>Represent estimation, prediction, simulation, and computation.</small></span><span aria-hidden="true" class="cp-arrow">→</span></a></li>
+      <li><a href="chapters/05-scientific-integrity.html"><span class="cp-number">05</span><span><strong>Scientific Integrity</strong><small>Audit declared scientific content and registered graphical bindings.</small></span><span aria-hidden="true" class="cp-arrow">→</span></a></li>
+      <li><a href="chapters/06-publication-graphics.html"><span class="cp-number">06</span><span><strong>Publication Graphics</strong><small>Compose, export, and inspect figures at their intended size.</small></span><span aria-hidden="true" class="cp-arrow">→</span></a></li>
+    </ol>
+  </section>
+
+  <section class="cp-resource-section" aria-labelledby="cp-reproduce">
+    <h2 id="cp-reproduce">Work with the examples</h2>
+    <div class="cp-resource-grid">
+      <div><h3>Software</h3><p>Examples use R, ggplot2, and the ScientiVis <code>0.1.0</code>. Install the <a href="https://github.com/juliusolaifa/ScientiVis/releases/tag/v0.1.0">source tarball</a> and check <code>packageVersion("scientivis")</code>.</p></div>
+      <div><h3>Reproducibility</h3><p>Render the HTML textbook locally with Quarto and use the accompanying scripts to regenerate the Chapter 1 figures.</p><a href="reproduction/README.md">Reproduction instructions <span aria-hidden="true">→</span></a></div>
+    </div>
+  </section>
+
+  <footer class="cp-status"><strong>Free online HTML edition</strong><p>Read online free of charge. The <a href="COPYRIGHT.md">copyright and example-code terms</a> apply.</p></footer>
+</article>
+```

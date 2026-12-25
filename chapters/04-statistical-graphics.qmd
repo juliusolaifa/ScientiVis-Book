@@ -1,0 +1,6960 @@
+# Statistical and Scientific Graphics
+
+The preceding chapters established the principles of scientific visualization, graphical construction, and coordinated visual design.
+
+This chapter introduces a complementary approach in which graphical representations are constructed from explicitly specified scientific results.
+
+Rather than beginning exclusively with graphical layers and aesthetic mappings, we begin with the scientific quantities that those graphical representations are intended to communicate.
+
+The chapter examines statistical estimation, scientific comparisons, distributions, predictions, hypothesis tests, simulation results, and computational diagnostics.
+
+Particular attention is given to the distinction between statistical results and their graphical representations.
+
+## From statistical results to scientific graphics
+
+A statistical analysis produces scientific quantities that may subsequently be communicated through tables, figures, or textual descriptions.
+
+These quantities may include:
+
+- Parameter estimates.
+- Confidence limits.
+- Test statistics and p-values.
+- Predicted outcomes.
+- Estimated probabilities.
+- Empirical rejection rates.
+- Numerical measures of computational accuracy.
+
+Although these quantities can be represented graphically, their scientific meaning is not determined solely by their graphical appearance.
+
+A point on a graphical panel may represent an observation, an estimated parameter, a predicted outcome, or an empirical simulation summary.
+
+Its interpretation depends on the scientific result from which it was constructed.
+
+### Scientific quantities and graphical representations
+
+Consider a statistical parameter $\theta$ and its estimate $\widehat{\theta}$.
+
+Suppose that the analysis also produces an interval
+
+$$
+[L,U].
+$$
+
+The corresponding numerical result may be represented by
+
+$$
+r=(\widehat{\theta},L,U).
+$$
+
+These three numbers may be displayed using a horizontal forest plot, a vertical interval plot, or a numerical table.
+
+However, the numerical triple alone does not establish the interpretation of the interval.
+
+For example, the interval could be a confidence interval, a Bayesian credible interval, or a prediction interval.
+
+Its scientific interpretation requires additional information about the target quantity and the statistical procedure.
+
+A structured scientific result therefore combines numerical values with relevant declarations about their meaning.
+
+### A statistical estimation example
+
+Consider a simple linear regression model relating vehicle fuel economy to vehicle weight.
+
+Using the `mtcars` dataset, we specify
+
+$$
+Y_i=\beta_0+\beta_1x_i+\varepsilon_i,
+$$
+
+where $Y_i$ represents fuel economy and $x_i$ represents vehicle weight.
+
+Under the ordinary linear model, $\beta_1$ describes the change in conditional mean fuel economy per unit increase in vehicle weight.
+
+We fit the model using ordinary R statistical functionality.
+
+```{r}
+library(ggplot2)
+library(scientivis)
+
+chapter_plot <- function(specification) {
+  plot <- as_ggplot(specification)
+  caption <- ggplot2::get_labs(plot)$caption
+  if (is.character(caption) && length(caption) == 1L) {
+    lines <- strsplit(caption, "\n", fixed = TRUE)[[1]]
+    wrapped <- vapply(lines, function(line) {
+      paste(strwrap(line, width = 59), collapse = "\n")
+    }, character(1))
+    plot <- plot + labs(caption = paste(wrapped, collapse = "\n"))
+  }
+  plot
+}
+
+
+vehicle_model <- lm(
+  mpg ~ wt,
+  data = mtcars
+)
+
+summary(vehicle_model)
+```
+
+The statistical model is fitted by the `lm()` function.
+
+ScientiVis is not responsible for estimating the regression parameters in this example.
+
+We obtain the estimated slope and its nominal 95% confidence interval from the fitted model.
+
+```{r}
+vehicle_ci <- confint(
+  vehicle_model,
+  parm = "wt",
+  level = 0.95
+)
+
+vehicle_slope <- data.frame(
+  term = "Vehicle weight",
+  estimate = unname(
+    coef(vehicle_model)["wt"]
+  ),
+  lower = unname(
+    vehicle_ci[1, 1]
+  ),
+  upper = unname(
+    vehicle_ci[1, 2]
+  )
+)
+
+vehicle_slope
+```
+
+The resulting table contains the estimated regression slope and its confidence limits.
+
+The slope is measured in miles per gallon per additional 1,000 pounds of vehicle weight.
+
+Under the usual independent, homoscedastic normal-error linear model assumptions, the interval has the classical nominal 95% confidence interpretation.
+
+The estimated association should not automatically be interpreted as a causal effect.
+
+### Constructing a figure directly
+
+The numerical result can be represented using ordinary ggplot2 graphical layers.
+
+```{r}
+#| label: fig-direct-estimation-graphics
+#| fig-cap: "Two graphical representations of the same estimated vehicle-weight regression slope and its nominal 95% confidence interval."
+#| fig-subcap:
+#|   - "Horizontal interval representation."
+#|   - "Vertical interval representation."
+#| fig-alt:
+#|   - "A horizontal interval plot displaying the estimated negative vehicle-weight regression slope and its confidence limits."
+#|   - "A vertical interval plot displaying the same regression slope and confidence limits."
+#| layout-ncol: 2
+#| fig-width: 5.8
+#| fig-height: 4.4
+
+ggplot(
+  vehicle_slope,
+  aes(
+    x = estimate,
+    y = term
+  )
+) +
+  geom_segment(
+    aes(
+      x = lower,
+      xend = upper,
+      yend = term
+    ),
+    linewidth = 1
+  ) +
+  geom_point(
+    size = 3.5,
+    colour = "#176B91"
+  ) +
+  labs(
+    title = "Estimated weight association",
+    x = "Slope (mpg per 1,000 lb)",
+    y = NULL,
+    caption = "Nominal 95% confidence interval."
+  ) +
+  theme_scientivis("compact")
+
+ggplot(
+  vehicle_slope,
+  aes(
+    x = term,
+    y = estimate
+  )
+) +
+  geom_errorbar(
+    aes(
+      ymin = lower,
+      ymax = upper
+    ),
+    width = 0.15,
+    linewidth = 0.8
+  ) +
+  geom_point(
+    size = 3.5,
+    colour = "#176B91"
+  ) +
+  labs(
+    title = "Estimated weight association",
+    x = NULL,
+    y = "Slope (mpg per 1,000 lb)",
+    caption = "Nominal 95% confidence interval."
+  ) +
+  theme_scientivis("compact")
+```
+
+Both representations communicate the same numerical result.
+
+The difference concerns the orientation and organization of the graphical elements.
+
+Ordinary ggplot2 provides the flexibility required to construct both figures.
+
+However, the scientific declarations associated with the result are distributed among the source table, model object, graphical labels, and analytical code.
+
+A structured result provides an alternative way to organize these declarations.
+
+### Constructing a structured scientific result
+
+ScientiVis provides the `estimation_result()` constructor for explicitly organizing estimates and interval endpoints.
+
+The constructor also accepts declarations concerning the scientific target, measurement unit, estimation method, and uncertainty interpretation.
+
+We construct a structured result from the previously calculated regression slope.
+
+```{r}
+vehicle_result <- estimation_result(
+  data = vehicle_slope,
+  key = "term",
+  estimate = "estimate",
+  lower = "lower",
+  upper = "upper",
+  target = "Vehicle-weight regression slope",
+  uncertainty = "confidence_interval",
+  level = 0.95,
+  unit = "mpg per 1,000 lb",
+  context = "mtcars vehicle measurements",
+  method = "Ordinary least squares",
+  interval_method = "Student t interval",
+  scope = "pointwise",
+  provenance = "lm(mpg ~ wt, data = mtcars)"
+)
+```
+
+The object contains the supplied scientific quantities and their associated declarations.
+
+The names of the source-table columns are explicitly bound to their corresponding scientific roles.
+
+For example, the `estimate` argument identifies the column containing the estimated parameter value.
+
+The `key` argument identifies the statistical record.
+
+The `uncertainty` and `level` arguments describe the declared interval interpretation.
+
+The constructor does not refit the statistical model or recalculate its confidence interval.
+
+### Inspecting the scientific result
+
+The structured result can be examined independently of a graphical representation.
+
+```{r}
+class(vehicle_result)
+
+names(vehicle_result)
+
+vehicle_result$records
+```
+
+The numerical records retain the estimated regression slope and its interval endpoints.
+
+The associated scientific metadata can also be inspected.
+
+```{r}
+vehicle_result$metadata
+
+vehicle_result$uncertainty
+```
+
+The metadata describe the scientific target, measurement unit, context, and declared estimation method.
+
+The uncertainty component describes the declared interval type, nominal level, construction, and scope.
+
+These declarations improve the explicitness of the scientific result.
+
+They do not independently establish that the statistical procedure is correct or that its assumptions are satisfied.
+
+### Constructing a scientific figure specification
+
+A structured result can subsequently be supplied to the `scientific_plot()` interface.
+
+For example:
+
+```{r}
+vehicle_forest <- scientific_plot(
+  result = vehicle_result,
+  geometry = "forest"
+)
+
+vehicle_interval <- scientific_plot(
+  result = vehicle_result,
+  geometry = "point_interval"
+)
+```
+
+The two figure specifications use different registered geometries.
+
+Both are constructed from the same structured scientific result.
+
+The corresponding object classes can be examined directly.
+
+```{r}
+class(vehicle_forest)
+
+class(vehicle_interval)
+```
+
+These objects are declarative scientific figure specifications.
+
+They should be distinguished from ordinary ggplot2 objects and from exported graphical files.
+
+Their purpose is to organize the relationship between the scientific result and the registered graphical representation.
+
+The structured result framework and its supported rendering interfaces are developed further in the following sections.
+
+### Scientific content and graphical form
+
+The two figure specifications retain the same structured result.
+
+We can examine this relationship directly.
+
+```{r}
+identical(
+  vehicle_forest$result,
+  vehicle_interval$result
+)
+```
+
+For this example, the stored result objects are identical.
+
+The requested graphical geometries are different.
+
+```{r}
+vehicle_forest$geometry
+
+vehicle_interval$geometry
+```
+
+This illustrates the distinction between the scientific result and its graphical form.
+
+The comparison concerns the stored objects.
+
+It does not independently verify every graphical layer produced during rendering.
+
+The scientific auditing framework introduced in Chapter 5 examines supported representations more systematically.
+
+### The structured visualization workflow
+
+Calculate the scientific quantities, bind them to documented record keys and roles, then choose a graphical representation. Keep the fitted model and the input table with the figure specification for reproducibility.
+
+### The responsibilities of statistical and visualization software
+
+Keep the fitted model or original analysis with the structured result. The checks in [Chapter 5](05-scientific-integrity.qmd) examine declared content and supported graphical bindings.
+
+## The structured scientific result framework
+
+Scientific results contain more than numerical values. They also possess identities, scientific targets, measurement units, and interpretations.
+
+The ScientiVis result framework organizes these components into declarative R objects.
+
+The purpose is to establish an explicit scientific specification that can subsequently support graphical representation and auditing.
+
+### Anatomy of a scientific result
+
+The principal structured result class in ScientiVis is `cp_result`.
+
+We examine the estimation result constructed in Section 4.1.
+
+```{r}
+class(vehicle_result)
+
+names(vehicle_result)
+
+str(vehicle_result)
+```
+
+The result contains eight principal components.
+
+| Component | Interpretation |
+|-----------|----------------|
+| `schema_version` | Version of the result schema. |
+| `domain` | Scientific result domain. |
+| `records` | Scientific records and their numerical or categorical roles. |
+| `key` | Columns identifying individual statistical records. |
+| `metadata` | Scientific target, unit, context, and method. |
+| `uncertainty` | Domain-specific scientific declarations. |
+| `denominator` | Rate denominator, where applicable. |
+| `provenance` | Declared information about the source of the result. |
+
+Not every component has the same interpretation across all result domains.
+
+In particular, the `uncertainty` component can contain domain-specific descriptors that extend beyond interval uncertainty.
+
+The schema provides a common organizational structure while permitting different scientific result types.
+
+### Statistical record identities
+
+A scientific result may contain several statistical records.
+
+For example, an investigation may report estimates for different experimental groups, measurement occasions, or statistical methods.
+
+Let $\mathcal{K}$ denote the collection of statistical record identities.
+
+For an estimation result, the numerical record associated with identity $k$ may be represented as
+
+$$
+R(k)=
+\left(
+\widehat{\theta}_k,
+L_k,
+U_k
+\right),
+\qquad k\in\mathcal{K}.
+$$
+
+The key identifies the scientific record, while the remaining components describe its numerical quantities.
+
+The record identity should not depend unnecessarily on its position within a data table.
+
+Consider the following illustrative estimation results.
+
+```{r}
+example_estimates <- data.frame(
+  group = c("Control", "Treatment"),
+  estimate = c(2.4, 3.1),
+  lower = c(1.8, 2.5),
+  upper = c(3.0, 3.7)
+)
+
+example_estimates
+```
+
+The `group` column identifies the statistical records.
+
+The other columns contain the supplied estimates and interval endpoints.
+
+These values are hypothetical and are not calculated from observed experimental data.
+
+We construct a corresponding scientific result.
+
+```{r}
+group_result <- estimation_result(
+  data = example_estimates,
+  key = "group",
+  estimate = "estimate",
+  lower = "lower",
+  upper = "upper",
+  target = "Population mean response",
+  uncertainty = "confidence_interval",
+  level = 0.95,
+  unit = "Response units",
+  context = "Hypothetical treatment comparison",
+  method = "Illustrative supplied estimates",
+  scope = "pointwise",
+  provenance = "Textbook example"
+)
+
+group_result$records
+```
+
+The result preserves the declared scientific identities and numerical quantities.
+
+The interval construction method is left unspecified because the supplied values are hypothetical.
+
+### Composite statistical keys
+
+A single column is not always sufficient to identify scientific records.
+
+Consider an investigation involving two treatment groups evaluated at two measurement occasions.
+
+```{r}
+longitudinal_estimates <- data.frame(
+  group = rep(
+    c("Control", "Treatment"),
+    each = 2
+  ),
+  visit = rep(
+    c("Baseline", "Follow-up"),
+    times = 2
+  ),
+  estimate = c(2.1, 2.4, 2.2, 3.1),
+  lower = c(1.5, 1.8, 1.6, 2.5),
+  upper = c(2.7, 3.0, 2.8, 3.7)
+)
+
+longitudinal_estimates
+```
+
+Neither `group` nor `visit` uniquely identifies every statistical record.
+
+Their combination, however, provides a unique identity.
+
+The statistical key is therefore
+
+$$
+k=(g,t),
+$$
+
+where $g$ identifies the treatment group and $t$ identifies the measurement occasion.
+
+```{r}
+longitudinal_result <- estimation_result(
+  data = longitudinal_estimates,
+  key = c("group", "visit"),
+  estimate = "estimate",
+  lower = "lower",
+  upper = "upper",
+  target = "Population mean response",
+  uncertainty = "confidence_interval",
+  level = 0.95,
+  unit = "Response units",
+  context = "Hypothetical longitudinal comparison",
+  method = "Illustrative supplied estimates",
+  scope = "pointwise",
+  provenance = "Textbook example"
+)
+
+longitudinal_result$key
+
+longitudinal_result$records
+```
+
+Composite keys allow scientific records to be distinguished across multiple experimental dimensions.
+
+The constructor requires unique combinations of the declared key columns.
+
+### Numerical roles and source-column bindings
+
+The numerical columns of a source table need not have the names used internally by ScientiVis.
+
+For example, a statistical program may return columns named `value`, `lcl`, and `ucl`.
+
+```{r}
+alternative_table <- data.frame(
+  treatment = example_estimates$group,
+  value = example_estimates$estimate,
+  lcl = example_estimates$lower,
+  ucl = example_estimates$upper
+)
+
+alternative_result <- estimation_result(
+  data = alternative_table,
+  key = "treatment",
+  estimate = "value",
+  lower = "lcl",
+  upper = "ucl",
+  target = "Population mean response",
+  uncertainty = "confidence_interval",
+  level = 0.95,
+  unit = "Response units",
+  context = "Hypothetical treatment comparison",
+  method = "Illustrative supplied estimates",
+  scope = "pointwise",
+  provenance = "Textbook example"
+)
+
+alternative_result$records
+```
+
+The constructor binds the supplied source columns to standardized numerical roles.
+
+The original estimate column is represented internally as `estimate`, while the interval endpoints are represented as `lower` and `upper`.
+
+The scientific key retains its declared column name.
+
+This separation allows statistical tables with different column naming conventions to be organized using a common result schema.
+
+It does not imply that differently named scientific keys are automatically treated as equivalent.
+
+### Scientific metadata
+
+The metadata component contains four principal declarations.
+
+```{r}
+group_result$metadata
+```
+
+| Field | Scientific interpretation |
+|-------|---------------------------|
+| `target` | The quantity being represented. |
+| `unit` | Its measurement unit or scale. |
+| `context` | The relevant scientific or analytical setting. |
+| `method` | The declared analytical procedure. |
+
+These declarations are important because numerical equality alone does not establish scientific equivalence.
+
+For example, an estimated mean difference of two units is not the same scientific quantity as an estimated standard deviation of two units.
+
+Similarly, a regression coefficient on a logarithmic scale should not automatically be interpreted as a coefficient on the original response scale.
+
+Scientific metadata should identify the represented quantity sufficiently clearly for its intended use.
+
+### Uncertainty declarations
+
+For estimation results, uncertainty is described through four fields.
+
+```{r}
+group_result$uncertainty
+```
+
+The supported known interval types are:
+
+- `confidence_interval`.
+- `credible_interval`.
+- `prediction_interval`.
+
+The `level` field describes the declared nominal interval level.
+
+The `construction` field records the stated interval construction method.
+
+The `scope` field distinguishes pointwise and simultaneous interval declarations.
+
+These fields communicate different properties of uncertainty.
+
+For example, a collection of pointwise 95% confidence intervals does not generally constitute a simultaneous 95% confidence region.
+
+The distinction should be preserved when constructing scientific graphics.
+
+ScientiVis records these declarations but does not independently derive their statistical interpretation from the numerical endpoints.
+
+### Unknown scientific information
+
+Some scientific information may be unavailable when a result is constructed.
+
+The estimation constructor permits unknown values for selected metadata and uncertainty fields.
+
+For example:
+
+```{r}
+unknown_interval_result <- estimation_result(
+  data = example_estimates,
+  key = "group",
+  estimate = "estimate",
+  lower = "lower",
+  upper = "upper",
+  target = "Population mean response",
+  uncertainty = NA_character_,
+  level = NA_real_
+)
+
+unknown_interval_result$uncertainty
+```
+
+An unknown interval type should not automatically be replaced by a confidence-interval declaration.
+
+Similarly, an unknown interval level should not automatically be replaced by 0.95.
+
+Explicitly representing missing scientific information avoids introducing unsupported declarations.
+
+### Structural validation
+
+Scientific result constructors perform checks on the structure of the supplied information.
+
+For estimation results, these include checks involving:
+
+- Valid statistical record keys.
+- Unique key combinations.
+- Unambiguous source-column bindings.
+- Supported numerical column types.
+- Ordered interval endpoints.
+- Supported uncertainty declarations.
+- Valid nominal interval levels.
+
+The following examples demonstrate selected invalid inputs.
+
+First, consider a table containing duplicate statistical record identities.
+
+```{r}
+duplicate_estimates <- rbind(
+  example_estimates,
+  example_estimates[1, ]
+)
+
+tryCatch(
+  estimation_result(
+    data = duplicate_estimates,
+    key = "group",
+    estimate = "estimate",
+    lower = "lower",
+    upper = "upper",
+    target = "Population mean response",
+    uncertainty = "confidence_interval",
+    level = 0.95
+  ),
+  error = function(e) {
+    conditionMessage(e)
+  }
+)
+```
+
+The duplicated key is rejected.
+
+Next, consider a table with reversed interval endpoints.
+
+```{r}
+invalid_intervals <- example_estimates
+
+invalid_intervals$lower[1] <- 4
+
+tryCatch(
+  estimation_result(
+    data = invalid_intervals,
+    key = "group",
+    estimate = "estimate",
+    lower = "lower",
+    upper = "upper",
+    target = "Population mean response",
+    uncertainty = "confidence_interval",
+    level = 0.95
+  ),
+  error = function(e) {
+    conditionMessage(e)
+  }
+)
+```
+
+The constructor rejects an interval whose lower endpoint exceeds its upper endpoint.
+
+These checks help identify malformed scientific result specifications.
+
+However, they do not independently verify how the statistical quantities were originally calculated.
+
+### Structural validity and statistical correctness
+
+Valid keys and ordered bounds establish structural validity. Establish model adequacy and interval coverage from the analysis, separately from the audits in [Chapter 5](05-scientific-integrity.qmd).
+
+### Provenance and reproducibility
+
+The `provenance` component permits a textual declaration concerning the source of the scientific result.
+
+For example:
+
+```{r}
+vehicle_result$provenance
+```
+
+A provenance declaration may identify the originating analytical procedure, dataset, simulation campaign, or statistical output.
+
+In the current implementation, this field is a textual declaration.
+
+It is not automatically a verified record of computational history, a cryptographic source fingerprint, or proof that the declared procedure was executed.
+
+Researchers should retain the actual analytical code and relevant source materials alongside their scientific result objects.
+
+### Scientific result domains
+
+ScientiVis supports multiple scientific result domains within its common result framework.
+
+| Domain | Principal scientific content |
+|--------|------------------------------|
+| `estimation` | Estimates and interval endpoints. |
+| `comparison` | Structured scientific comparisons. |
+| `distribution` | Distributional representations. |
+| `relationship` | Scientific relationships. |
+| `reference_comparison` | Comparisons with specified references. |
+| `prediction` | Observed and predicted outcomes. |
+| `hypothesis` | Hypotheses and associated test results. |
+| `simulation` | Event counts and reported rates. |
+| `continuous_simulation` | Replicate-level estimates and generating values. |
+| `model_comparison` | Likelihood and model-complexity information. |
+| `computation` | Computational performance and diagnostic records. |
+| `scientific_data` | Explicitly supplied scientific coordinates. |
+
+These domains differ in their required records, scientific declarations, and supported operations.
+
+Not every domain has a registered geometry in `scientific_plot()`.
+
+The subsequent sections distinguish available result constructors, diagnostic summaries, and supported graphical representations.
+
+### Scientific contracts and figure specifications
+
+A scientific result can be associated with a domain-specific content contract.
+
+```{r}
+estimation_contract <- semantic_contract(
+  domain = "estimation"
+)
+
+estimation_contract
+```
+
+The contract object identifies the scientific domain and contract version.
+
+It is not a user-defined collection of arbitrary statistical validation rules.
+
+A supported figure specification can then be constructed using the result and its corresponding contract.
+
+```{r}
+group_figure <- scientific_plot(
+  result = group_result,
+  geometry = "forest",
+  contract = estimation_contract
+)
+
+class(group_figure)
+
+names(group_figure)
+```
+
+When a contract is omitted, `scientific_plot()` supplies the corresponding default domain contract.
+
+The scientific figure specification retains the structured result, content contract, and registered geometry.
+
+The interpretation and evaluation of content contracts are developed further in Chapter 5.
+
+### Preserving scientific result objects
+
+Structured result objects can be serialized using ordinary R functionality.
+
+```{r}
+result_file <- tempfile(
+  fileext = ".rds"
+)
+
+saveRDS(
+  longitudinal_result,
+  result_file
+)
+
+restored_result <- readRDS(
+  result_file
+)
+
+stopifnot(
+  identical(
+    longitudinal_result,
+    restored_result
+  )
+)
+
+unlink(result_file)
+```
+
+This example verifies that the serialized and restored objects are identical within the current R environment.
+
+Serialization does not independently validate the scientific quantities or guarantee compatibility with all future software versions.
+
+The result objects are ordinary R objects and should not be regarded as immutable records.
+
+ScientiVis reconstructs and checks their declared structure at supported validation boundaries.
+
+## Parameter estimation and uncertainty
+
+Parameter estimation is a central component of statistical analysis. Scientific graphics often communicate both estimated quantities and their associated uncertainty.
+
+ScientiVis provides structured estimation results and four registered graphical representations:
+
+- Forest plots.
+- Point-interval plots.
+- Grouped interval plots.
+- Interval bands.
+
+The appropriate representation depends on the scientific identities, numerical coordinates, and uncertainty quantities being communicated.
+
+### Statistical estimation and interval uncertainty
+
+Let $\theta$ denote a scientific parameter and $\widehat{\theta}$ its estimator evaluated on observed data.
+
+An associated interval is represented by
+
+$$
+I=[L,U].
+$$
+
+For a classical two-sided Student t confidence interval, a familiar construction is
+
+$$
+\widehat{\theta}
+\pm
+t_{\nu,1-\alpha/2}
+\operatorname{SE}(\widehat{\theta}),
+$$
+
+where $\nu$ denotes the relevant degrees of freedom and $1-\alpha$ denotes the nominal confidence level.
+
+The validity of this construction depends on the underlying statistical model and assumptions.
+
+Other interval procedures may produce asymmetric intervals or intervals with different scientific interpretations.
+
+ScientiVis preserves supplied interval endpoints. It does not require all intervals to be symmetric around their corresponding estimates.
+
+### Constructing results from statistical tables
+
+Section 4.2 introduced the explicit `estimation_result()` constructor.
+
+An additional interface, `estimation_from_table()`, provides a convenient adapter for existing statistical interval tables.
+
+Consider the regression slope calculated in Section 4.1.
+
+```{r}
+vehicle_interval_table <- data.frame(
+  term = vehicle_slope$term,
+  estimate = vehicle_slope$estimate,
+  conf.low = vehicle_slope$lower,
+  conf.high = vehicle_slope$upper
+)
+
+vehicle_table_result <- estimation_from_table(
+  data = vehicle_interval_table,
+  target = "Vehicle-weight regression slope",
+  uncertainty = "confidence_interval",
+  level = 0.95,
+  unit = "mpg per 1,000 lb",
+  context = "mtcars vehicle measurements",
+  method = "Ordinary least squares",
+  interval_method = "Student t interval",
+  scope = "pointwise"
+)
+
+vehicle_table_result$records
+```
+
+The adapter uses the default source-column names `term`, `estimate`, `conf.low`, and `conf.high`.
+
+Alternative column bindings can also be specified explicitly.
+
+The adapter delegates structural validation to `estimation_result()` rather than fitting a statistical model or recalculating the supplied intervals.
+
+### Constructing results from linear models
+
+For supported ordinary linear models, ScientiVis provides `estimation_from_lm()`.
+
+We apply this adapter to the vehicle model fitted in Section 4.1.
+
+```{r}
+vehicle_lm_result <- estimation_from_lm(
+  object = vehicle_model,
+  level = 0.95,
+  target = "Vehicle-weight regression slope",
+  unit = "mpg per 1,000 lb",
+  context = "mtcars vehicle measurements",
+  terms = "wt",
+  provenance = "lm(mpg ~ wt, data = mtcars)"
+)
+
+vehicle_lm_result$records
+
+vehicle_lm_result$uncertainty
+```
+
+The adapter extracts the requested coefficients and delegates classical Student t interval construction to the appropriate `stats::confint()` method.
+
+The resulting intervals are declared pointwise confidence intervals.
+
+We can compare the extracted quantities with those calculated directly in Section 4.1.
+
+```{r}
+stopifnot(
+  isTRUE(all.equal(
+    vehicle_lm_result$records$estimate,
+    vehicle_slope$estimate
+  )),
+  isTRUE(all.equal(
+    vehicle_lm_result$records$lower,
+    vehicle_slope$lower
+  )),
+  isTRUE(all.equal(
+    vehicle_lm_result$records$upper,
+    vehicle_slope$upper
+  ))
+)
+```
+
+This verifies numerical agreement for the specified example.
+
+The adapter is deliberately restricted to plain univariate `lm` objects with positive residual degrees of freedom and a retained QR decomposition.
+
+Weighted and offset models are outside its current scope.
+
+For unsupported models, researchers may calculate appropriate intervals using their statistical software and supply the results through the explicit table interfaces.
+
+### Rendering a structured scientific figure
+
+A structured estimation result is not itself a rendered plot.
+
+The `scientific_plot()` function constructs a declarative figure specification, while `as_ggplot()` produces the corresponding ggplot2 object.
+
+```{r}
+vehicle_specification <- scientific_plot(
+  vehicle_lm_result,
+  geometry = "forest"
+)
+
+vehicle_ggplot <- as_ggplot(
+  vehicle_specification
+)
+
+class(vehicle_specification)
+
+class(vehicle_ggplot)
+```
+
+The rendering interface validates the figure specification and evaluates its content audit.
+
+A failed content audit prevents rendering. Unavailable required plotting values also prevent construction of a partial figure.
+
+However, successful rendering is not equivalent to complete statistical validation.
+
+The returned ggplot2 object may be styled using the presentation tools introduced in Chapter 3.
+
+### Estimating group means
+
+We use the `ToothGrowth` dataset to demonstrate the four estimation representations.
+
+For each supplement and dose combination, we calculate the sample mean tooth length and its nominal 95% Student t confidence interval.
+
+For group $g$, containing $n_g$ observations, the sample mean and standard error are
+
+$$
+\overline{Y}_g
+=
+\frac{1}{n_g}
+\sum_{i=1}^{n_g}Y_{gi},
+$$
+
+and
+
+$$
+\operatorname{SE}(\overline{Y}_g)
+=
+\frac{s_g}{\sqrt{n_g}}.
+$$
+
+The corresponding classical interval is
+
+$$
+\overline{Y}_g
+\pm
+t_{n_g-1,0.975}
+\frac{s_g}{\sqrt{n_g}}.
+$$
+
+We calculate these quantities explicitly.
+
+```{r}
+tooth_groups <- split(
+  ToothGrowth,
+  interaction(
+    ToothGrowth$supp,
+    ToothGrowth$dose,
+    drop = TRUE
+  )
+)
+
+tooth_estimates <- do.call(
+  rbind,
+  lapply(tooth_groups, function(d) {
+    n <- nrow(d)
+    estimate <- mean(d$len)
+    se <- sd(d$len) / sqrt(n)
+    margin <- qt(0.975, df = n - 1) * se
+
+    data.frame(
+      supplement = as.character(d$supp[1]),
+      dose = as.character(d$dose[1]),
+      n = n,
+      estimate = estimate,
+      lower = estimate - margin,
+      upper = estimate + margin
+    )
+  })
+)
+
+rownames(tooth_estimates) <- NULL
+
+knitr::kable(
+  tooth_estimates,
+  digits = 3
+)
+```
+
+These are separate group-specific intervals.
+
+Their classical interpretation assumes independent observations within each group and normally distributed group outcomes.
+
+The six intervals are pointwise intervals, not a jointly calibrated simultaneous confidence region.
+
+### Constructing the estimation result
+
+The combination of supplement method and dose uniquely identifies each estimated group mean.
+
+```{r}
+tooth_result <- estimation_result(
+  data = tooth_estimates,
+  key = c("dose", "supplement"),
+  estimate = "estimate",
+  lower = "lower",
+  upper = "upper",
+  target = "Mean tooth length",
+  uncertainty = "confidence_interval",
+  level = 0.95,
+  unit = "Tooth length units",
+  context = "ToothGrowth dataset",
+  method = "Group sample means",
+  interval_method = "Student t",
+  scope = "pointwise",
+  provenance = "Group summaries of ToothGrowth"
+)
+```
+
+The sample sizes used to calculate the intervals remain in the original summary table.
+
+The estimation result retains the declared keys, estimates, interval endpoints, and scientific metadata.
+
+It does not automatically retain every additional source-table column.
+
+### Forest and point-interval plots
+
+Forest plots and point-interval plots represent the same estimation quantities using different orientations.
+
+```{r}
+tooth_forest <- scientific_plot(
+  tooth_result,
+  geometry = "forest"
+)
+
+tooth_point_interval <- scientific_plot(
+  tooth_result,
+  geometry = "point_interval"
+)
+```
+
+```{r}
+#| label: fig-estimation-orientations
+#| fig-cap: "Forest and point-interval representations constructed from the same six ToothGrowth group means and nominal 95% pointwise confidence intervals."
+#| fig-subcap:
+#|   - "Horizontal forest representation."
+#|   - "Vertical point-interval representation."
+#| fig-alt:
+#|   - "Six horizontal estimates and confidence intervals identified by supplement method and dose."
+#|   - "The same six estimates and intervals shown vertically, with rotated statistical record labels."
+#| layout-ncol: 1
+#| fig-width: 8
+#| fig-height: 5.2
+
+chapter_plot(tooth_forest) +
+  theme_scientivis("compact", base_size = 10)
+
+chapter_plot(tooth_point_interval) +
+  theme_scientivis("compact", base_size = 10) +
+  theme(axis.text.x = element_text(angle = 45, size = 7, hjust = 1),
+        plot.margin = margin(12, 14, 12, 40))
+```
+
+The numerical estimates and interval endpoints are unchanged between representations.
+
+The forest representation may be preferable when the statistical identities have relatively long textual labels.
+
+The point-interval representation may be preferable when vertical comparison is natural and category labels can be displayed clearly.
+
+The stored scientific results are identical.
+
+```{r}
+stopifnot(
+  identical(
+    tooth_forest$result,
+    tooth_point_interval$result
+  )
+)
+```
+
+This verifies equality of the stored results, not every aspect of the rendered graphics.
+
+### Grouped interval representations
+
+The grouped interval geometry organizes estimation records using two scientific dimensions.
+
+For the ToothGrowth example, dose identifies the horizontal category and supplement method identifies the group.
+
+```{r}
+tooth_grouped <- scientific_plot(
+  tooth_result,
+  geometry = "grouped_interval",
+  x_key = "dose",
+  group_key = "supplement"
+)
+```
+
+```{r}
+#| label: fig-grouped-tooth-estimation
+#| fig-cap: "Grouped representation of ToothGrowth means and nominal 95% pointwise confidence intervals by dose and supplement delivery method."
+#| fig-alt: "At each of three dose categories, two estimates with vertical confidence intervals represent the OJ and VC supplement methods. Mean tooth length increases across the observed dose categories."
+#| fig-width: 7
+#| fig-height: 5
+
+chapter_plot(tooth_grouped) +
+  theme_scientivis("compact")
+```
+
+The graphical offsets distinguish supplement methods within each dose category.
+
+These offsets are presentation coordinates, not changes in the scientific dose values.
+
+The grouped template requires exactly two declared key columns, with one assigned to `x_key` and the other to `group_key`.
+
+The current template supports at most six groups.
+
+The horizontal positions represent ordered categorical labels rather than a continuous numerical dose scale.
+
+Absent category combinations are not imputed.
+
+### Interval bands
+
+An interval band represents estimates and their associated bounds over numerical coordinates.
+
+Consider the regression model introduced in Section 4.1.
+
+We evaluate the fitted conditional mean fuel economy over a grid of vehicle weights.
+
+```{r}
+weight_grid <- data.frame(
+  wt = seq(
+    min(mtcars$wt),
+    max(mtcars$wt),
+    length.out = 40
+  )
+)
+
+vehicle_mean_prediction <- predict(
+  vehicle_model,
+  newdata = weight_grid,
+  interval = "confidence",
+  level = 0.95
+)
+
+mean_curve_table <- data.frame(
+  weight = sprintf("%.12f", weight_grid$wt),
+  estimate = vehicle_mean_prediction[, "fit"],
+  lower = vehicle_mean_prediction[, "lwr"],
+  upper = vehicle_mean_prediction[, "upr"]
+)
+
+rownames(mean_curve_table) <- NULL
+```
+
+The supplied intervals describe uncertainty in the fitted conditional mean.
+
+They are not prediction intervals for individual future vehicles.
+
+We construct the structured estimation result using the weight coordinate as the statistical record identity.
+
+```{r}
+vehicle_curve_result <- estimation_result(
+  data = mean_curve_table,
+  key = "weight",
+  estimate = "estimate",
+  lower = "lower",
+  upper = "upper",
+  target = "Conditional mean fuel economy",
+  uncertainty = "confidence_interval",
+  level = 0.95,
+  unit = "mpg",
+  context = "Vehicle weight measured in 1,000 lb",
+  method = "Ordinary least squares",
+  interval_method = "Pointwise Student t",
+  scope = "pointwise"
+)
+
+vehicle_band <- scientific_plot(
+  vehicle_curve_result,
+  geometry = "interval_band",
+  x_key = "weight"
+)
+```
+
+The interval-band geometry requires a single key containing finite decimal numerical strings.
+
+The rendering procedure converts the key values into numerical plotting coordinates.
+
+At least two distinct numerical coordinates are required.
+
+```{r}
+#| label: fig-estimation-confidence-band
+#| fig-cap: "Fitted conditional mean fuel economy and nominal 95% pointwise confidence intervals evaluated over a grid of vehicle weights."
+#| fig-alt: "A decreasing fitted regression line with a shaded confidence band. The band represents uncertainty in the conditional mean and is generally wider near the ends of the observed weight range."
+#| fig-width: 7
+#| fig-height: 5
+
+chapter_plot(vehicle_band) +
+  theme_scientivis("compact")
+```
+
+The shaded region connects the supplied interval endpoints between neighboring grid coordinates.
+
+The rendering operation does not fit a new statistical model or calculate additional confidence limits between those coordinates.
+
+The plotted ribbon should not be interpreted as establishing simultaneous confidence coverage over the complete weight domain.
+
+### Confidence intervals versus prediction intervals
+
+For an ordinary linear regression model with design vector $\boldsymbol{x}_0$, the classical estimated variance of the fitted conditional mean is
+
+$$
+\widehat{\operatorname{Var}}
+(\widehat{\mu}_0)
+=
+\widehat{\sigma}^2
+\boldsymbol{x}_0^\top
+(X^\top X)^{-1}
+\boldsymbol{x}_0.
+$$
+
+Under the usual independent normal-error linear model assumptions, prediction of an independent future observation involves the additional residual variance.
+
+The corresponding estimated prediction error variance is
+
+$$
+\widehat{\operatorname{Var}}
+(Y_0-\widehat{\mu}_0)
+=
+\widehat{\sigma}^2
+\left[
+1+
+\boldsymbol{x}_0^\top
+(X^\top X)^{-1}
+\boldsymbol{x}_0
+\right].
+$$
+
+These formulas assume a full-column-rank design matrix and the classical linear model variance structure.
+
+The additional variance explains why individual prediction intervals are generally wider than confidence intervals for the conditional mean.
+
+We calculate prediction intervals at the same vehicle-weight coordinates.
+
+```{r}
+vehicle_individual_prediction <- predict(
+  vehicle_model,
+  newdata = weight_grid,
+  interval = "prediction",
+  level = 0.95
+)
+
+prediction_curve_table <- data.frame(
+  weight = mean_curve_table$weight,
+  estimate = vehicle_individual_prediction[, "fit"],
+  lower = vehicle_individual_prediction[, "lwr"],
+  upper = vehicle_individual_prediction[, "upr"]
+)
+
+rownames(prediction_curve_table) <- NULL
+
+vehicle_prediction_result <- estimation_result(
+  data = prediction_curve_table,
+  key = "weight",
+  estimate = "estimate",
+  lower = "lower",
+  upper = "upper",
+  target = "Individual fuel economy prediction",
+  uncertainty = "prediction_interval",
+  level = 0.95,
+  unit = "mpg",
+  context = "Vehicle weight measured in 1,000 lb",
+  method = "Ordinary least squares",
+  interval_method = "Pointwise Student t prediction",
+  scope = "pointwise"
+)
+
+vehicle_prediction_band <- scientific_plot(
+  vehicle_prediction_result,
+  geometry = "interval_band",
+  x_key = "weight"
+)
+```
+
+We verify that the fitted values coincide while the supplied interval widths differ.
+
+```{r}
+mean_width <-
+  mean_curve_table$upper -
+  mean_curve_table$lower
+
+prediction_width <-
+  prediction_curve_table$upper -
+  prediction_curve_table$lower
+
+stopifnot(
+  isTRUE(all.equal(
+    mean_curve_table$estimate,
+    prediction_curve_table$estimate
+  )),
+  all(prediction_width > mean_width)
+)
+```
+
+```{r}
+#| label: fig-estimation-uncertainty-types
+#| fig-cap: "Comparison of pointwise confidence intervals for the fitted conditional mean and pointwise prediction intervals for individual vehicle outcomes, using common graphical axis limits."
+#| fig-subcap:
+#|   - "Confidence intervals for the conditional mean."
+#|   - "Prediction intervals for individual outcomes."
+#| fig-alt:
+#|   - "A decreasing fitted fuel economy line with a relatively narrow confidence band."
+#|   - "The same decreasing fitted line with a substantially wider prediction band, reflecting additional variability in individual outcomes."
+#| layout-ncol: 2
+#| fig-width: 6.5
+#| fig-height: 5
+
+common_y_range <- range(
+  mean_curve_table$lower,
+  mean_curve_table$upper,
+  prediction_curve_table$lower,
+  prediction_curve_table$upper
+)
+
+chapter_plot(vehicle_band) +
+  theme_scientivis("compact", base_size = 10) +
+  coord_cartesian(ylim = common_y_range)
+
+chapter_plot(vehicle_prediction_band) +
+  theme_scientivis("compact", base_size = 10) +
+  coord_cartesian(ylim = common_y_range)
+```
+
+The two representations contain identical central fitted values but different uncertainty quantities.
+
+The uncertainty type is therefore an essential component of the scientific specification.
+
+A common vertical display range makes the difference in interval widths easier to compare.
+
+These presentation adjustments are applied to the returned ggplot2 objects. Their scientific preservation should be assessed separately when auditing modified figures.
+
+### Selecting an estimation representation
+
+Use point intervals for discrete estimates and a band only when a numeric index supports it. Report the interval type and coverage scope.
+
+## Scientific comparisons and reference values
+
+Scientific investigations frequently involve comparisons among treatments, populations, statistical methods, or experimentally defined conditions.
+
+Other investigations compare observed statistical quantities with a specified theoretical reference.
+
+ScientiVis provides structured interfaces for both types of comparison:
+
+- `comparison_result()` for supplied categorical
+  comparisons.
+- `reference_comparison_result()` for supplied
+  quantile and cumulative distribution comparisons.
+
+These interfaces organize and represent scientific quantities without automatically performing statistical inference.
+
+### Categorical scientific comparisons
+
+Let $v_{ij}$ denote a numerical quantity associated with category $i$ and group $j$.
+
+A categorical comparison organizes the supplied quantities according to these scientific identities.
+
+The quantities may represent observed measurements, sample summaries, estimated effects, or other numerical results.
+
+The comparison constructor does not automatically calculate group means, rank categories, or aggregate multiple observations within a category.
+
+The scientific quantities must be supplied explicitly.
+
+We reuse the ToothGrowth group means calculated in Section 4.3.
+
+```{r}
+tooth_comparison <- comparison_result(
+  data = tooth_estimates,
+  category = "dose",
+  value = "estimate",
+  group = "supplement",
+  key = c("dose", "supplement"),
+  kind = "bar",
+  category_order = c("0.5", "1", "2"),
+  group_order = c("OJ", "VC"),
+  category_label = "Dose (mg/day)",
+  group_label = "Supplement",
+  title = "Mean tooth length",
+  unit = "Tooth length units",
+  context = "ToothGrowth group sample means"
+)
+
+tooth_comparison$records
+```
+
+The scientific keys identify the records, while the category and group declarations determine their organization within the comparison.
+
+### Bar and dot comparisons
+
+A bar representation encodes a numerical value through its extent relative to a baseline.
+
+The registered ScientiVis bar comparison uses a zero baseline.
+
+For a supplied value $v$, the numerical extent of the bar is
+
+$$
+[\min(0,v),\max(0,v)].
+$$
+
+This construction also accommodates signed values.
+
+A dot representation instead communicates the supplied value through the position of a point.
+
+```{r}
+tooth_dot_comparison <- comparison_result(
+  data = tooth_estimates,
+  category = "dose",
+  value = "estimate",
+  group = "supplement",
+  key = c("dose", "supplement"),
+  kind = "dot",
+  category_order = c("0.5", "1", "2"),
+  group_order = c("OJ", "VC"),
+  category_label = "Dose (mg/day)",
+  group_label = "Supplement",
+  title = "Mean tooth length",
+  unit = "Tooth length units",
+  context = "ToothGrowth group sample means"
+)
+```
+
+```{r}
+#| label: fig-bar-dot-comparison
+#| fig-cap: "Bar and dot comparisons of the same ToothGrowth group sample means."
+#| fig-subcap:
+#|   - "Zero-baseline bar comparison."
+#|   - "Positional dot comparison."
+#| fig-alt:
+#|   - "Grouped bars representing mean tooth length at three doses for OJ and VC supplements."
+#|   - "Grouped points representing the same six mean tooth lengths without bars."
+#| layout-ncol: 2
+#| fig-width: 6.5
+#| fig-height: 4.8
+
+chapter_plot(
+  scientific_plot(tooth_comparison)
+) +
+  theme_scientivis("compact")
+
+chapter_plot(
+  scientific_plot(tooth_dot_comparison)
+) +
+  theme_scientivis("compact")
+```
+
+The two results contain identical scientific numerical records but different comparison descriptors.
+
+```{r}
+stopifnot(
+  identical(
+    tooth_comparison$records,
+    tooth_dot_comparison$records
+  )
+)
+```
+
+Bar lengths emphasize magnitudes relative to zero, whereas dot positions emphasize the supplied values.
+
+A dot representation can be particularly useful when small differences between relatively large numerical quantities are scientifically relevant.
+
+### Comparisons with supplied uncertainty bounds
+
+The comparison framework also supports bars and dots accompanied by supplied bounds.
+
+For the ToothGrowth data, the bounds are the pointwise confidence limits calculated earlier.
+
+```{r}
+tooth_bar_interval <- comparison_result(
+  data = tooth_estimates,
+  category = "dose",
+  value = "estimate",
+  group = "supplement",
+  key = c("dose", "supplement"),
+  kind = "bar_interval",
+  lower = "lower",
+  upper = "upper",
+  bounds_meaning = "Nominal 95% pointwise Student t confidence intervals",
+  category_order = c("0.5", "1", "2"),
+  group_order = c("OJ", "VC"),
+  category_label = "Dose (mg/day)",
+  group_label = "Supplement",
+  title = "Mean tooth length",
+  unit = "Tooth length units",
+  context = "ToothGrowth group sample means"
+)
+
+tooth_dot_interval <- comparison_result(
+  data = tooth_estimates,
+  category = "dose",
+  value = "estimate",
+  group = "supplement",
+  key = c("dose", "supplement"),
+  kind = "dot_interval",
+  lower = "lower",
+  upper = "upper",
+  bounds_meaning = "Nominal 95% pointwise Student t confidence intervals",
+  category_order = c("0.5", "1", "2"),
+  group_order = c("OJ", "VC"),
+  category_label = "Dose (mg/day)",
+  group_label = "Supplement",
+  title = "Mean tooth length",
+  unit = "Tooth length units",
+  context = "ToothGrowth group sample means"
+)
+```
+
+```{r}
+#| label: fig-bounded-categorical-comparison
+#| fig-cap: "Categorical comparisons with identical supplied confidence limits."
+#| fig-subcap:
+#|   - "Bars with confidence intervals."
+#|   - "Dots with confidence intervals."
+#| fig-alt:
+#|   - "Grouped bars showing ToothGrowth means with vertical confidence intervals at three doses."
+#|   - "Grouped points showing the same means and confidence intervals."
+#| layout-ncol: 2
+#| fig-width: 6.5
+#| fig-height: 5
+
+chapter_plot(
+  scientific_plot(tooth_bar_interval)
+) +
+  theme_scientivis("compact")
+
+chapter_plot(
+  scientific_plot(tooth_dot_interval)
+) +
+  theme_scientivis("compact")
+```
+
+Both representations retain the supplied estimates and uncertainty bounds.
+
+Unlike `estimation_result()`, the comparison constructor describes the interpretation of its bounds through a textual `bounds_meaning` declaration.
+
+It does not provide the same dedicated interval-type, level, construction, and scope fields as the estimation result framework.
+
+When those distinctions are central to the scientific analysis, the structured estimation interface may be preferable.
+
+Neither representation establishes the statistical significance of differences between group means merely through the appearance or overlap of their intervals.
+
+### Category ordering and graphical positions
+
+The `comparison_summary()` interface exposes the comparison records together with their calculated graphical positions.
+
+```{r}
+tooth_comparison_summary <- comparison_summary(
+  tooth_bar_interval
+)
+
+knitr::kable(
+  tooth_comparison_summary$records[
+    ,
+    c(
+      "dose",
+      "supplement",
+      "value",
+      "center",
+      "slot_left",
+      "slot_right"
+    )
+  ],
+  digits = 3
+)
+```
+
+These positions are graphical coordinates, not additional scientific estimates.
+
+For category index $i$, group index $j$, and $G$ groups, the current implementation calculates the group center as
+
+$$
+c_{ij}
+=
+i+\frac{0.75}{G}
+\left(j-\frac{G+1}{2}\right).
+$$
+
+The corresponding bar boundaries are
+
+$$
+c_{ij}-\frac{0.25}{G}
+\quad\text{and}\quad
+c_{ij}+\frac{0.25}{G}.
+$$
+
+These fixed group slots distinguish the different scientific identities within each category.
+
+An absent category-group combination does not receive an imputed zero value.
+
+Explicit category and group orders must contain every observed identity exactly once.
+
+The registered comparison framework supports at most six groups.
+
+### Comparing signed scientific quantities
+
+Categorical comparisons are not restricted to nonnegative values.
+
+For example, we calculate the observed difference between the OJ and VC sample means at each dose.
+
+```{r}
+oj_means <- subset(
+  tooth_estimates,
+  supplement == "OJ"
+)
+
+vc_means <- subset(
+  tooth_estimates,
+  supplement == "VC"
+)
+
+dose_comparison <- merge(
+  oj_means[, c("dose", "estimate")],
+  vc_means[, c("dose", "estimate")],
+  by = "dose",
+  suffixes = c("_OJ", "_VC")
+)
+
+dose_comparison$difference <-
+  dose_comparison$estimate_OJ -
+  dose_comparison$estimate_VC
+
+dose_comparison
+```
+
+The scientific comparison is
+
+$$
+d_i=
+\overline{Y}_{i,\mathrm{OJ}}
+-
+\overline{Y}_{i,\mathrm{VC}}.
+$$
+
+We represent these supplied differences using a horizontal bar comparison.
+
+```{r}
+dose_difference_result <- comparison_result(
+  data = dose_comparison,
+  category = "dose",
+  value = "difference",
+  key = "dose",
+  kind = "bar",
+  orientation = "horizontal",
+  category_order = c("0.5", "1", "2"),
+  category_label = "Dose (mg/day)",
+  title = "Sample mean difference: OJ minus VC",
+  unit = "Tooth length units",
+  context = "ToothGrowth descriptive comparison"
+)
+```
+
+```{r}
+#| label: fig-signed-dose-comparison
+#| fig-cap: "Observed differences between OJ and VC sample mean tooth lengths at the three dose levels."
+#| fig-alt: "Horizontal bars representing OJ minus VC mean tooth length. Positive differences occur at the two lower doses, while the difference at the highest dose is slightly negative."
+#| fig-width: 7
+#| fig-height: 4.5
+
+chapter_plot(
+  scientific_plot(dose_difference_result)
+) +
+  theme_scientivis("compact")
+```
+
+Positive and negative values extend in opposite directions from zero.
+
+These differences are descriptive sample quantities.
+
+No confidence intervals or hypothesis-test decisions have been calculated for them in this example.
+
+### Reference distribution comparisons
+
+A reference distribution comparison examines the relationship between empirical statistical quantities and a specified reference law.
+
+Two important representations are:
+
+- Quantile-quantile (Q–Q) plots.
+- Cumulative distribution function (CDF) comparisons.
+
+The ScientiVis reference comparison constructor accepts explicitly supplied numerical coordinates.
+
+It does not automatically fit a reference distribution or calculate its quantiles.
+
+### Quantile-quantile comparisons
+
+Let $F$ denote a reference distribution and let $\widehat{Q}(p)$ denote an empirical quantile at probability $p$.
+
+A reference Q–Q plot displays the pairs
+
+$$
+\left(
+F^{-1}(p_i),
+\widehat{Q}(p_i)
+\right),
+\qquad 0<p_i<1.
+$$
+
+Agreement between the empirical and reference quantiles is assessed relative to the equality line
+
+$$
+y=x.
+$$
+
+For illustration, we generate a reproducible sample from a Student t distribution with five degrees of freedom.
+
+We compare its empirical quantiles with the corresponding standard normal quantiles.
+
+```{r}
+set.seed(4204)
+
+reference_sample <- rt(
+  300,
+  df = 5
+)
+
+qq_probabilities <- ppoints(
+  length(reference_sample)
+)
+
+qq_records <- data.frame(
+  id = as.character(
+    seq_along(qq_probabilities)
+  ),
+  probability = qq_probabilities,
+  reference = qnorm(qq_probabilities),
+  empirical = sort(reference_sample)
+)
+```
+
+The ordered observations provide the empirical order-statistic coordinates.
+
+The probabilities are determined through the plotting-position convention implemented by `ppoints()`.
+
+```{r}
+normal_qq_result <- reference_comparison_result(
+  data = qq_records,
+  key = "id",
+  coordinate = "probability",
+  first = "reference",
+  second = "empirical",
+  kind = "qq",
+  target = "Normal-reference Q-Q comparison",
+  statistic_name = "Sample values",
+  reference_name = "Standard normal",
+  context = "Simulated Student t sample with 5 df",
+  method = "Ordered observations and ppoints",
+  provenance = "rt(300, df = 5), seed 4204"
+)
+```
+
+```{r}
+#| label: fig-reference-qq-comparison
+#| fig-cap: "Q–Q comparison of a simulated Student t sample with standard normal reference quantiles."
+#| fig-alt: "Ordered sample values plotted against standard normal quantiles, with a dashed equality line. Departures from the line can be examined across the distribution."
+#| fig-width: 6.5
+#| fig-height: 5.5
+
+chapter_plot(
+  scientific_plot(normal_qq_result)
+) +
+  theme_scientivis("compact") +
+  coord_equal()
+```
+
+The template displays the supplied reference quantiles horizontally and the empirical quantiles vertically.
+
+The dashed line represents numerical equality, not a fitted regression line.
+
+The constructor requires distinct probabilities strictly between zero and one, together with nondecreasing reference and empirical quantile sequences.
+
+Tied quantile values are permitted.
+
+Visual departures from the equality line may indicate differences between the empirical and reference distributions.
+
+They do not automatically constitute a formal goodness-of-fit test.
+
+### Cumulative distribution function comparisons
+
+For a random variable $X$, the cumulative distribution function is
+
+$$
+F(x)=\Pr(X\leq x).
+$$
+
+At a discontinuity, it is important to distinguish the left limit
+
+$$
+F(x^-)=\Pr(X<x)
+$$
+
+from the right-continuous value $F(x)$.
+
+Their difference is the probability mass at that point:
+
+$$
+F(x)-F(x^-)=\Pr(X=x).
+$$
+
+For observations $X_1,\ldots,X_n$, the empirical cumulative distribution function is
+
+$$
+F_n(x)=
+\frac{1}{n}
+\sum_{i=1}^{n}
+\mathbf{1}(X_i\leq x).
+$$
+
+The corresponding left limit is
+
+$$
+F_n(x^-)=
+\frac{1}{n}
+\sum_{i=1}^{n}
+\mathbf{1}(X_i<x).
+$$
+
+The ScientiVis CDF comparison constructor requires these left and right values explicitly.
+
+This allows empirical jumps and reference distribution atoms to be represented without replacing them with an artificially smooth curve.
+
+### Comparing an empirical and continuous reference CDF
+
+We reuse the simulated Student t sample from the Q–Q example.
+
+```{r}
+cdf_knots <- sort(
+  unique(reference_sample)
+)
+
+cdf_window <- range(cdf_knots)
+
+empirical_cdf_records <- data.frame(
+  series = "empirical",
+  id = as.character(seq_along(cdf_knots)),
+  x = cdf_knots,
+  left = vapply(
+    cdf_knots,
+    function(x) mean(reference_sample < x),
+    numeric(1)
+  ),
+  right = vapply(
+    cdf_knots,
+    function(x) mean(reference_sample <= x),
+    numeric(1)
+  )
+)
+
+reference_knots <- seq(
+  cdf_window[1],
+  cdf_window[2],
+  length.out = 400
+)
+
+reference_knots[c(1, 400)] <- cdf_window
+
+normal_probabilities <- pnorm(reference_knots)
+
+normal_cdf_records <- data.frame(
+  series = "reference",
+  id = as.character(seq_along(reference_knots)),
+  x = reference_knots,
+  left = normal_probabilities,
+  right = normal_probabilities
+)
+
+cdf_records <- rbind(
+  empirical_cdf_records,
+  normal_cdf_records
+)
+```
+
+The empirical records retain every observed jump.
+
+The normal reference is continuous, so its left and right values coincide at each supplied coordinate.
+
+Both series share the same plotted domain endpoints.
+
+```{r}
+normal_cdf_result <- reference_comparison_result(
+  data = cdf_records,
+  key = c("series", "id"),
+  coordinate = "x",
+  first = "left",
+  second = "right",
+  kind = "cdf",
+  target = "Empirical and normal reference CDFs",
+  statistic_name = "Sample values",
+  reference_name = "Standard normal",
+  context = "Simulated Student t sample with 5 df",
+  method = "Empirical counts and normal CDF"
+)
+```
+
+```{r}
+#| label: fig-reference-cdf-comparison
+#| fig-cap: "Comparison of an empirical cumulative distribution function with a standard normal reference CDF."
+#| fig-alt: "Two cumulative distribution functions extending across the observed sample range. The empirical function has jumps at observed values, while the normal reference is represented by a smooth-looking sequence of connected numerical coordinates."
+#| fig-width: 7
+#| fig-height: 5.2
+
+chapter_plot(
+  scientific_plot(normal_cdf_result)
+) +
+  theme_scientivis("compact")
+```
+
+The empirical function is represented through its supplied jumps and constant between-knot values.
+
+For the continuous normal reference, straight segments connect the supplied CDF coordinates.
+
+The reference curve is therefore a graphical interpolation of supplied values, not a newly calculated distribution law.
+
+### Representing a discrete reference distribution
+
+The distinction between left limits and right-continuous values is especially important for discrete distributions.
+
+Consider a binomial random variable
+
+$$
+X\sim\operatorname{Binomial}(4,0.5).
+$$
+
+At integer $k$,
+
+$$
+F(k^-)=\Pr(X\leq k-1)
+$$
+
+and
+
+$$
+F(k)=\Pr(X\leq k).
+$$
+
+The difference equals the binomial probability mass at $k$.
+
+We generate an illustrative sample and construct the corresponding empirical and reference records.
+
+```{r}
+set.seed(4205)
+
+binomial_sample <- rbinom(
+  200,
+  size = 4,
+  prob = 0.5
+)
+
+binomial_knots <- 0:4
+
+binomial_empirical <- data.frame(
+  series = "empirical",
+  id = as.character(binomial_knots),
+  x = binomial_knots,
+  left = vapply(
+    binomial_knots,
+    function(x) mean(binomial_sample < x),
+    numeric(1)
+  ),
+  right = vapply(
+    binomial_knots,
+    function(x) mean(binomial_sample <= x),
+    numeric(1)
+  )
+)
+
+binomial_reference <- data.frame(
+  series = "reference",
+  id = as.character(binomial_knots),
+  x = binomial_knots,
+  left = pbinom(
+    binomial_knots - 1,
+    size = 4,
+    prob = 0.5
+  ),
+  right = pbinom(
+    binomial_knots,
+    size = 4,
+    prob = 0.5
+  )
+)
+
+binomial_cdf_records <- rbind(
+  binomial_empirical,
+  binomial_reference
+)
+
+stopifnot(
+  isTRUE(all.equal(
+    binomial_reference$right -
+      binomial_reference$left,
+    dbinom(
+      binomial_knots,
+      size = 4,
+      prob = 0.5
+    )
+  ))
+)
+```
+
+The numerical assertion verifies that the supplied reference jumps equal the corresponding probability masses.
+
+```{r}
+binomial_cdf_result <- reference_comparison_result(
+  data = binomial_cdf_records,
+  key = c("series", "id"),
+  coordinate = "x",
+  first = "left",
+  second = "right",
+  kind = "cdf",
+  target = "Discrete distribution comparison",
+  statistic_name = "Number of successes",
+  reference_name = "Binomial(4, 0.5)",
+  context = "200 simulated binomial observations",
+  method = "Empirical counts and exact binomial CDF"
+)
+```
+
+```{r}
+#| label: fig-discrete-reference-cdf
+#| fig-cap: "Empirical and theoretical cumulative distribution functions for a binomial reference example, preserving the jumps at integer support points."
+#| fig-alt: "Two staircase-shaped cumulative distribution functions with jumps at integer values from zero to four. Points indicate the right-continuous values at the jump locations."
+#| fig-width: 7
+#| fig-height: 5
+
+chapter_plot(
+  scientific_plot(binomial_cdf_result)
+) +
+  theme_scientivis("compact")
+```
+
+Both the empirical and reference functions contain discrete jumps.
+
+Representing these jumps is essential to preserving their supplied distributional structure.
+
+The constructor checks selected structural CDF requirements, including probability bounds, monotonicity, and shared domain endpoints.
+
+It also checks that the empirical series includes the complete progression from zero to one, with constant values between successive knots.
+
+These checks do not certify that the supplied reference coordinates were calculated from the declared distribution.
+
+### Selecting a scientific comparison
+
+Use a common zero baseline for signed bars. Use dots for comparisons where a bar's extent is unnecessary, and use the reference geometry matching the supplied coordinates.
+
+## Distributional representations
+
+Distributional graphics describe the variation, concentration, and distributional structure of numerical observations.
+
+ScientiVis provides four structured distribution representations:
+
+- Histograms.
+- Kernel density estimates.
+- Empirical cumulative distribution functions.
+- Boxplots.
+
+The `distribution_result()` constructor retains the underlying observations and the declarations required to calculate the corresponding distribution summary.
+
+The `distribution_summary()` interface exposes the calculated numerical summaries independently of their graphical representations.
+
+### Observations and distribution summaries
+
+Consider numerical observations
+
+$$
+x_1,\ldots,x_n.
+$$
+
+Different distribution summaries communicate different properties of these observations.
+
+A histogram describes their allocation among numerical intervals.
+
+A kernel density estimate provides a smoothed estimate of distributional concentration.
+
+An empirical cumulative distribution function describes accumulated relative frequencies.
+
+A boxplot summarizes selected quantiles, whiskers, and outlying observations.
+
+These representations are not interchangeable, even when constructed from identical data.
+
+We use the `iris` dataset to illustrate the four distribution representations.
+
+```{r}
+iris_distribution_data <- data.frame(
+  id = as.character(seq_len(nrow(iris))),
+  sepal_length = iris$Sepal.Length,
+  species = as.character(iris$Species)
+)
+
+head(iris_distribution_data)
+```
+
+Each observation receives an explicit record identity.
+
+The distribution calculations in this section are unweighted.
+
+The pooled distribution includes observations from all three iris species. It should not automatically be interpreted as a sample from a single homogeneous population.
+
+### Histograms
+
+Let
+
+$$
+b_0<b_1<\cdots<b_K
+$$
+
+denote a specified collection of histogram breakpoints.
+
+The ScientiVis histogram implementation uses intervals of the form
+
+$$
+[b_{j-1},b_j),
+$$
+
+except for the final interval, which includes its right endpoint.
+
+Let $N_j$ denote the number of observations allocated to bin $j$.
+
+The count histogram uses heights
+
+$$
+H_j=N_j.
+$$
+
+The relative-frequency histogram uses
+
+$$
+H_j=\frac{N_j}{n}.
+$$
+
+The density histogram uses
+
+$$
+H_j=
+\frac{N_j}{n(b_j-b_{j-1})}.
+$$
+
+For the density representation, the total area of the histogram is one:
+
+$$
+\sum_{j=1}^{K}
+H_j(b_j-b_{j-1})=1.
+$$
+
+The distinction between relative frequency and density is especially important when the bin widths differ.
+
+### Constructing a histogram result
+
+We specify histogram breakpoints that contain every observed sepal length.
+
+```{r}
+iris_breaks <- seq(
+  4, 8,
+  by = 0.5
+)
+
+iris_histogram_result <- distribution_result(
+  data = iris_distribution_data,
+  value = "sepal_length",
+  key = "id",
+  kind = "histogram",
+  breaks = iris_breaks,
+  normalization = "count",
+  title = "Iris sepal length",
+  unit = "cm",
+  context = "All 150 iris observations"
+)
+```
+
+The original observations are retained in the structured result.
+
+The histogram breakpoints and normalization are stored as distribution-specific declarations.
+
+```{r}
+iris_histogram_summary <- distribution_summary(
+  iris_histogram_result
+)
+
+knitr::kable(
+  iris_histogram_summary$summary,
+  digits = 4
+)
+```
+
+The summary contains all three numerical histogram quantities:
+
+- Counts.
+- Relative frequencies.
+- Densities.
+
+The normalization declaration determines which quantity is used in the graphical representation.
+
+Empty bins are retained.
+
+### Verifying histogram calculations
+
+The numerical summaries can be examined before constructing the graphical object.
+
+```{r}
+histogram_table <- iris_histogram_summary$summary
+
+stopifnot(
+  sum(histogram_table$count) ==
+    nrow(iris_distribution_data),
+
+  isTRUE(all.equal(
+    sum(histogram_table$relative_frequency),
+    1
+  )),
+
+  isTRUE(all.equal(
+    sum(
+      histogram_table$density *
+        (histogram_table$right -
+           histogram_table$left)
+    ),
+    1
+  ))
+)
+```
+
+These assertions verify conservation of the observed counts and the corresponding normalization identities.
+
+The assertions do not establish that the chosen bin widths are scientifically optimal.
+
+### Comparing histogram normalizations
+
+Compare the three vertical scales in @fig-histogram-normalizations. Heights with different units require their own axes.
+
+We construct three histogram results using the same observations and breakpoints.
+
+```{r}
+histogram_normalizations <- c(
+  "count",
+  "relative_frequency",
+  "density"
+)
+
+histogram_results <- setNames(
+  lapply(histogram_normalizations, function(norm) {
+    distribution_result(
+      data = iris_distribution_data,
+      value = "sepal_length",
+      key = "id",
+      kind = "histogram",
+      breaks = iris_breaks,
+      normalization = norm,
+      title = "Iris sepal length",
+      unit = "cm",
+      context = "All 150 iris observations"
+    )
+  }),
+  histogram_normalizations
+)
+```
+
+```{r}
+#| label: fig-histogram-normalizations
+#| fig-cap: "Count, relative-frequency, and density histograms constructed from identical observations and equal-width bins."
+#| fig-subcap:
+#|   - "Count normalization."
+#|   - "Relative-frequency normalization."
+#|   - "Density normalization."
+#| fig-alt:
+#|   - "Histogram of sepal lengths with bin heights representing observed counts."
+#|   - "The same histogram with bin heights representing proportions of observations."
+#|   - "The same histogram with density heights, normalized so that the total bar area equals one."
+#| layout-ncol: 1
+#| fig-width: 6.8
+#| fig-height: 3.8
+
+for (norm in histogram_normalizations) {
+  print(
+    as_ggplot(
+      scientific_plot(
+        histogram_results[[norm]]
+      )
+    ) +
+      theme_scientivis("compact")
+  )
+}
+```
+
+Because the bins have equal widths, the three figures have the same relative bar-height pattern.
+
+Their vertical axes, however, represent different numerical quantities.
+
+The normalization is therefore part of the scientific specification rather than a purely decorative graphical choice.
+
+### Unequal histogram bin widths
+
+Consider the following alternative histogram breakpoints.
+
+```{r}
+unequal_breaks <- c(
+  4, 5, 5.5, 6, 7, 8
+)
+
+unequal_histogram <- distribution_result(
+  data = iris_distribution_data,
+  value = "sepal_length",
+  key = "id",
+  kind = "histogram",
+  breaks = unequal_breaks,
+  normalization = "density",
+  title = "Iris sepal length",
+  unit = "cm",
+  context = "Unequal histogram bin widths"
+)
+
+unequal_table <- distribution_summary(
+  unequal_histogram
+)$summary
+
+knitr::kable(
+  unequal_table,
+  digits = 4
+)
+
+stopifnot(
+  isTRUE(all.equal(
+    sum(
+      unequal_table$density *
+        (unequal_table$right -
+           unequal_table$left)
+    ),
+    1
+  ))
+)
+```
+
+```{r}
+#| label: fig-unequal-width-histogram
+#| fig-cap: "Density histogram constructed using unequal numerical bin widths."
+#| fig-alt: "Histogram of iris sepal lengths containing bars of different widths. Bar areas, rather than heights alone, represent the relative frequencies within the bins."
+#| fig-width: 6.8
+#| fig-height: 4.5
+
+chapter_plot(
+  scientific_plot(unequal_histogram)
+) +
+  theme_scientivis("compact")
+```
+
+When bin widths differ, the height of a density histogram is not directly equal to the relative frequency of the bin.
+
+Instead,
+
+$$
+\text{relative frequency}
+=
+\text{density}\times\text{bin width}.
+$$
+
+The graphical area communicates the relative frequency.
+
+### Gaussian kernel density estimation
+
+A kernel density estimate provides a smoothed representation of the distribution of numerical observations.
+
+For a Gaussian kernel and positive bandwidth $h$, the density estimator is
+
+$$
+\widehat{f}_h(t)
+=
+\frac{1}{nh}
+\sum_{i=1}^{n}
+\phi\left(
+\frac{t-x_i}{h}
+\right),
+$$
+
+where
+
+$$
+\phi(z)=
+\frac{1}{\sqrt{2\pi}}
+\exp\left(-\frac{z^2}{2}\right)
+$$
+
+denotes the standard normal density.
+
+The bandwidth controls the degree of smoothing.
+
+Smaller bandwidths retain more local variation, whereas larger bandwidths produce more strongly smoothed representations.
+
+The current ScientiVis implementation requires an explicitly supplied bandwidth and numerical evaluation grid.
+
+It does not automatically select an optimal bandwidth.
+
+### Constructing kernel density results
+
+We compare three bandwidths using identical observations and evaluation coordinates.
+
+```{r}
+density_grid <- seq(
+  3, 9,
+  length.out = 300
+)
+
+density_bandwidths <- c(
+  0.15, 0.35, 0.70
+)
+
+iris_density_results <- lapply(
+  density_bandwidths,
+  function(h) {
+    distribution_result(
+      data = iris_distribution_data,
+      value = "sepal_length",
+      key = "id",
+      kind = "density",
+      bandwidth = h,
+      grid = density_grid,
+      title = "Iris sepal length",
+      unit = "cm",
+      context = "All 150 iris observations"
+    )
+  }
+)
+```
+
+```{r}
+#| label: fig-kernel-density-bandwidth
+#| fig-cap: "Gaussian kernel density estimates using three different bandwidths and a common evaluation grid."
+#| fig-subcap:
+#|   - "Bandwidth 0.15 cm."
+#|   - "Bandwidth 0.35 cm."
+#|   - "Bandwidth 0.70 cm."
+#| fig-alt:
+#|   - "Kernel density estimate with a relatively small bandwidth, retaining more local variation."
+#|   - "Kernel density estimate with intermediate smoothing."
+#|   - "Kernel density estimate with a larger bandwidth and a broader, smoother distribution."
+#| layout-ncol: 1
+#| fig-width: 6.8
+#| fig-height: 3.8
+
+density_max <- max(
+  vapply(
+    iris_density_results,
+    function(r) {
+      max(distribution_summary(r)$summary$density)
+    },
+    numeric(1)
+  )
+)
+
+for (result in iris_density_results) {
+  print(
+    as_ggplot(scientific_plot(result)) +
+      theme_scientivis("compact") +
+      coord_cartesian(
+        ylim = c(0, density_max)
+      )
+  )
+}
+```
+
+The underlying observations remain unchanged across the three results.
+
+The density estimates change because the bandwidth is a parameter of the statistical smoothing procedure.
+
+Changing the bandwidth is therefore a change to the calculated distribution summary, not merely a change to graphical styling.
+
+### Verifying a density ordinate
+
+The density summary exposes the calculated values at the supplied evaluation coordinates.
+
+```{r}
+density_summary <- distribution_summary(
+  iris_density_results[[2]]
+)$summary
+
+t0 <- density_summary$x[100]
+
+h <- density_bandwidths[2]
+
+direct_density <- mean(
+  dnorm(
+    (t0 - iris_distribution_data$sepal_length) / h
+  )
+) / h
+
+stopifnot(
+  isTRUE(all.equal(
+    direct_density,
+    density_summary$density[100],
+    tolerance = 1e-12
+  ))
+)
+```
+
+This verifies a selected ordinate against the defining Gaussian kernel density formula.
+
+The density estimator integrates to one over the complete real line.
+
+However, its representation over a finite evaluation grid does not necessarily contain its complete probability mass.
+
+ScientiVis does not renormalize the density ordinates over the supplied finite grid.
+
+### Empirical cumulative distribution functions
+
+For observations $x_1,\ldots,x_n$, the empirical cumulative distribution function is
+
+$$
+F_n(t)
+=
+\frac{1}{n}
+\sum_{i=1}^{n}
+\mathbf{1}(x_i\leq t).
+$$
+
+At a distinct observed value $v_j$, let $m_j$ denote its multiplicity.
+
+The corresponding jump size is
+
+$$
+F_n(v_j)-F_n(v_j^-)
+=
+\frac{m_j}{n}.
+$$
+
+Tied observations therefore contribute larger jumps at their common numerical coordinate.
+
+Unlike the reference comparison constructor introduced in Section 4.4, the distribution constructor calculates the empirical CDF directly from the supplied observations.
+
+```{r}
+iris_ecdf_result <- distribution_result(
+  data = iris_distribution_data,
+  value = "sepal_length",
+  key = "id",
+  kind = "ecdf",
+  title = "Iris sepal length",
+  unit = "cm",
+  context = "All 150 iris observations"
+)
+
+iris_ecdf_summary <- distribution_summary(
+  iris_ecdf_result
+)$summary
+
+head(iris_ecdf_summary)
+```
+
+The summary contains the distinct observed values, their multiplicities, and their left and right cumulative probabilities.
+
+We compare these probabilities with the ordinary R empirical CDF function.
+
+```{r}
+iris_ecdf_reference <- ecdf(
+  iris_distribution_data$sepal_length
+)
+
+stopifnot(
+  isTRUE(all.equal(
+    iris_ecdf_summary$right,
+    iris_ecdf_reference(iris_ecdf_summary$x)
+  )),
+
+  isTRUE(all.equal(
+    iris_ecdf_summary$right -
+      iris_ecdf_summary$left,
+    iris_ecdf_summary$count /
+      nrow(iris_distribution_data)
+  ))
+)
+```
+
+```{r}
+#| label: fig-iris-empirical-cdf
+#| fig-cap: "Empirical cumulative distribution of iris sepal length, preserving tied observations and right-continuous cumulative probabilities."
+#| fig-alt: "An increasing staircase-shaped empirical CDF of sepal length. Larger jumps correspond to sepal lengths occurring more frequently among the observations."
+#| fig-width: 6.8
+#| fig-height: 4.8
+
+chapter_plot(
+  scientific_plot(iris_ecdf_result)
+) +
+  theme_scientivis("compact")
+```
+
+The figure spans the observed numerical extrema and retains every distinct observed jump.
+
+The graphical points identify the right-continuous cumulative probabilities.
+
+No continuous distribution law is fitted by this representation.
+
+### Boxplot summaries
+
+A boxplot provides a compact description of selected distributional characteristics.
+
+The ScientiVis implementation uses type 7 sample quantiles as implemented by `stats::quantile()`.
+
+Let $Q_1$, $Q_2$, and $Q_3$ denote the first quartile, median, and third quartile.
+
+The interquartile range is
+
+$$
+\operatorname{IQR}=Q_3-Q_1.
+$$
+
+The corresponding lower and upper fences are
+
+$$
+a=Q_1-1.5\operatorname{IQR},
+$$
+
+and
+
+$$
+b=Q_3+1.5\operatorname{IQR}.
+$$
+
+The whiskers are the smallest and largest observed values lying within these inclusive fences.
+
+They are not necessarily located at the numerical fence boundaries.
+
+Observations outside the fences are retained as separate outlying values.
+
+A boxplot whisker is not a confidence limit for the population mean or median.
+
+### Grouped boxplots
+
+The distribution framework supports grouping for boxplots.
+
+We compare sepal-length distributions across the three iris species.
+
+```{r}
+iris_boxplot_result <- distribution_result(
+  data = iris_distribution_data,
+  value = "sepal_length",
+  key = "id",
+  group = "species",
+  kind = "boxplot",
+  group_label = "Species",
+  title = "Iris sepal length",
+  unit = "cm",
+  context = "Species-specific observations"
+)
+
+iris_boxplot_summary <- distribution_summary(
+  iris_boxplot_result
+)
+
+knitr::kable(
+  iris_boxplot_summary$summary,
+  digits = 3
+)
+```
+
+The summary contains the group sample size, quartiles, median, and actual observed whisker endpoints.
+
+The outlying observations are stored separately.
+
+```{r}
+iris_boxplot_summary$outliers
+```
+
+The observations classified as outlying under this descriptive rule should not automatically be treated as measurement errors or removed from subsequent analyses.
+
+```{r}
+#| label: fig-iris-grouped-boxplots
+#| fig-cap: "Species-specific boxplots of iris sepal length using type 7 quartiles and whiskers based on inclusive 1.5-IQR fences."
+#| fig-alt: "Three boxplots compare sepal lengths among setosa, versicolor, and virginica species. The distributions differ in median location and variability, with separately displayed outlying observations where present."
+#| fig-width: 7
+#| fig-height: 5
+
+chapter_plot(
+  scientific_plot(iris_boxplot_result)
+) +
+  theme_scientivis("compact")
+```
+
+The groups are represented through their categorical positions and labels.
+
+The current boxplot template uses a common mark color rather than automatically assigning distinct group colors.
+
+This example should not be confused with the coordinated categorical encodings used by other graphical templates.
+
+### Distributional summaries and scientific content
+
+Record the breaks, bandwidth or quartile convention so that the summary can be reproduced.
+
+### Constraints and limitations
+
+The current distribution framework requires complete finite numerical observations.
+
+Missing observations are not automatically discarded.
+
+Histogram breakpoints must be strictly increasing and must contain every supplied observation.
+
+Density estimates require a positive finite bandwidth and a strictly increasing finite evaluation grid.
+
+Grouped distribution results are currently supported only for boxplots.
+
+To construct separate histograms, densities, or empirical CDFs for several groups, researchers may explicitly create separate distribution results for the corresponding subsets.
+
+The distribution framework is descriptive and unweighted.
+
+It does not automatically provide sampling weights, uncertainty bands, formal outlier tests, or goodness-of-fit inference.
+
+## Relationships and prediction
+
+Scientific investigations frequently produce paired numerical quantities.
+
+Examples include measurements obtained using two instruments, observed and predicted outcomes, and expected and observed event probabilities.
+
+Although these quantities may share a common measurement scale, their scientific interpretation depends on the objective of the comparison.
+
+ScientiVis provides structured relationship results and prediction diagnostics for examining such quantities.
+
+### Paired scientific measurements
+
+Consider two measurements, $a_i$ and $b_i$, associated with scientific identity $i$.
+
+The paired observation is
+
+$$
+r_i=(a_i,b_i).
+$$
+
+The two quantities must be matched according to their scientific identities.
+
+Independent sorting of the two measurement vectors would generally destroy this pairing.
+
+The `relationship_result()` constructor retains the original paired quantities and a declaration of their common measurement scale.
+
+We construct an illustrative measurement-method comparison using reproducible synthetic data.
+
+```{r}
+set.seed(4206)
+
+measurement_data <- data.frame(
+  id = as.character(seq_len(40)),
+  method_a = seq(10, 50, length.out = 40) +
+    rnorm(40, sd = 1.2)
+)
+
+measurement_data$method_b <-
+  measurement_data$method_a +
+  rnorm(40, mean = 1.5, sd = 2)
+
+head(measurement_data)
+```
+
+The example is designed to contain a positive average difference between the two measurement procedures.
+
+It does not represent measurements obtained from actual scientific instruments.
+
+### Paired comparison plots
+
+The paired comparison represents the first measurement horizontally and the second measurement vertically.
+
+The equality reference is
+
+$$
+b=a.
+$$
+
+```{r}
+paired_result <- relationship_result(
+  data = measurement_data,
+  first = "method_a",
+  second = "method_b",
+  kind = "paired",
+  key = "id",
+  first_label = "Method A",
+  second_label = "Method B",
+  unit = "Measurement units",
+  title = "Paired measurement comparison",
+  context = "Illustrative synthetic measurements"
+)
+```
+
+```{r}
+#| label: fig-paired-measurement-comparison
+#| fig-cap: "Paired measurements from two illustrative measurement procedures, with a dashed equality reference."
+#| fig-alt: "Scatterplot of Method B measurements against Method A measurements. Most observations lie close to the diagonal equality line, with positive and negative deviations."
+#| fig-width: 6.5
+#| fig-height: 5.5
+
+chapter_plot(
+  scientific_plot(paired_result)
+) +
+  theme_scientivis("compact") +
+  coord_equal()
+```
+
+The equality reference identifies matching numerical measurements.
+
+A strong association between two measurement procedures does not necessarily establish agreement between them.
+
+For example, if
+
+$$
+b_i=a_i+c
+$$
+
+for a nonzero constant $c$, the two measurements may be perfectly correlated while differing systematically.
+
+### Deviation plots
+
+A deviation plot represents the signed difference between the paired measurements.
+
+Define
+
+$$
+d_i=b_i-a_i.
+$$
+
+The corresponding graphical coordinates are
+
+$$
+(a_i,d_i).
+$$
+
+The zero reference identifies pairs for which the two measurements coincide.
+
+```{r}
+deviation_result <- relationship_result(
+  data = measurement_data,
+  first = "method_a",
+  second = "method_b",
+  kind = "deviation",
+  key = "id",
+  first_label = "Method A",
+  second_label = "Method B",
+  unit = "Measurement units",
+  title = "Paired measurement deviations",
+  context = "Illustrative synthetic measurements"
+)
+```
+
+The transformed coordinates can be examined through `relationship_summary()`.
+
+```{r}
+deviation_summary <- relationship_summary(
+  deviation_result
+)
+
+head(
+  deviation_summary$pairs[
+    ,
+    c(
+      "id",
+      "first_value",
+      "second_value",
+      "plot_x",
+      "plot_y"
+    )
+  ]
+)
+```
+
+```{r}
+#| label: fig-paired-deviation
+#| fig-cap: "Signed differences between paired measurements plotted against the first measurement."
+#| fig-alt: "Scatterplot of Method B minus Method A against Method A. A dashed horizontal line identifies zero difference, and observations occur on both sides of the reference."
+#| fig-width: 6.5
+#| fig-height: 4.5
+
+chapter_plot(
+  scientific_plot(deviation_result)
+) +
+  theme_scientivis("compact")
+```
+
+The deviation representation emphasizes differences that may be less apparent in the original paired comparison.
+
+The sign convention must remain explicit: the current relationship implementation calculates the second quantity minus the first quantity.
+
+### Mean–difference representations
+
+The mean–difference display follows the approach of Bland and Altman [@blandaltman1986].
+
+An alternative representation uses the mean of each measurement pair as its horizontal coordinate.
+
+Define
+
+$$
+m_i=\frac{a_i+b_i}{2},
+\qquad
+d_i=b_i-a_i.
+$$
+
+The resulting coordinates are
+
+$$
+(m_i,d_i).
+$$
+
+This representation can help examine how measurement differences vary with their average numerical magnitude.
+
+The average signed difference is
+
+$$
+\overline{d}
+=
+\frac{1}{n}
+\sum_{i=1}^{n}d_i.
+$$
+
+The sample standard deviation of the differences is
+
+$$
+s_d=
+\left[
+\frac{1}{n-1}
+\sum_{i=1}^{n}
+(d_i-\overline{d})^2
+\right]^{1/2}.
+$$
+
+ScientiVis can additionally represent descriptive limits of the form
+
+$$
+\overline{d}\pm cs_d,
+$$
+
+where $c>0$ is explicitly supplied by the researcher.
+
+```{r}
+mean_difference_result <- relationship_result(
+  data = measurement_data,
+  first = "method_a",
+  second = "method_b",
+  kind = "mean_difference",
+  key = "id",
+  first_label = "Method A",
+  second_label = "Method B",
+  unit = "Measurement units",
+  multiplier = 1.96,
+  title = "Mean–difference comparison",
+  context = "Illustrative synthetic measurements"
+)
+
+mean_difference_summary <- relationship_summary(
+  mean_difference_result
+)
+
+mean_difference_summary$metrics
+```
+
+We independently calculate the corresponding descriptive summaries.
+
+```{r}
+measurement_differences <-
+  measurement_data$method_b -
+  measurement_data$method_a
+
+difference_mean <- mean(
+  measurement_differences
+)
+
+difference_sd <- sd(
+  measurement_differences
+)
+
+stopifnot(
+  isTRUE(all.equal(
+    mean_difference_summary$metrics$mean_difference,
+    difference_mean
+  )),
+  isTRUE(all.equal(
+    mean_difference_summary$metrics$sample_sd,
+    difference_sd
+  )),
+  isTRUE(all.equal(
+    mean_difference_summary$metrics$lower,
+    difference_mean - 1.96 * difference_sd
+  )),
+  isTRUE(all.equal(
+    mean_difference_summary$metrics$upper,
+    difference_mean + 1.96 * difference_sd
+  ))
+)
+```
+
+```{r}
+#| label: fig-mean-difference-comparison
+#| fig-cap: "Mean–difference representation with the sample mean difference and descriptive limits equal to the mean plus or minus 1.96 sample standard deviations."
+#| fig-alt: "Paired differences plotted against paired measurement means. Three dashed horizontal reference lines represent the mean difference and the two descriptive standard-deviation limits."
+#| fig-width: 7
+#| fig-height: 4.8
+
+chapter_plot(
+  scientific_plot(mean_difference_result)
+) +
+  theme_scientivis("compact") +
+  labs(y = "B minus A (Measurement units)")
+```
+
+The descriptive limits are not confidence intervals for the mean difference.
+
+Their interpretation as approximate population limits of agreement requires additional statistical assumptions concerning the paired differences.
+
+The current ScientiVis implementation calculates and displays these descriptive quantities without certifying such assumptions or coverage.
+
+Grouped mean–difference summaries are not supported by the current relationship template.
+
+### Structured prediction results
+
+Prediction studies associate observed outcomes with corresponding predicted quantities.
+
+For observation $i$, write
+
+$$
+(y_i,\widehat{y}_i).
+$$
+
+A prediction evaluation should also identify the statistical model or configuration and the evaluation setting.
+
+In particular, predictions obtained from the data used to fit a model should not automatically be interpreted as out-of-sample predictions.
+
+The `prediction_result()` constructor records observed outcomes, predictions, scientific identities, and evaluation declarations.
+
+It does not itself fit a prediction model.
+
+We illustrate continuous prediction using leave-one-out cross-validation for the vehicle fuel economy regression.
+
+```{r}
+vehicle_cv_predictions <- vapply(
+  seq_len(nrow(mtcars)),
+  function(i) {
+    fitted_model <- lm(
+      mpg ~ wt,
+      data = mtcars[-i, , drop = FALSE]
+    )
+
+    as.numeric(
+      predict(
+        fitted_model,
+        newdata = mtcars[i, , drop = FALSE]
+      )
+    )
+  },
+  numeric(1)
+)
+
+vehicle_prediction_data <- data.frame(
+  model = "Linear regression",
+  vehicle = rownames(mtcars),
+  actual_mpg = mtcars$mpg,
+  predicted_mpg = vehicle_cv_predictions
+)
+```
+
+Each predicted value is obtained from a model that excludes the corresponding observation.
+
+The cross-validation procedure remains part of the statistical analysis rather than the ScientiVis rendering process.
+
+```{r}
+vehicle_prediction <- prediction_result(
+  data = vehicle_prediction_data,
+  key = "model",
+  observation = "vehicle",
+  actual = "actual_mpg",
+  predicted = "predicted_mpg",
+  target = "Vehicle fuel economy prediction",
+  unit = "mpg",
+  outcome_type = "continuous",
+  evaluation = "Leave-one-out cross-validation",
+  context = "mtcars vehicle measurements",
+  method = "Ordinary least squares"
+)
+
+head(vehicle_prediction$records)
+```
+
+The configuration key identifies the statistical model, while the observation key identifies the individual prediction.
+
+The result also retains derived indicators describing the availability of actual and predicted values.
+
+### Continuous prediction diagnostics
+
+For complete observed-predicted pairs, define the prediction error as
+
+$$
+e_i=\widehat{y}_i-y_i.
+$$
+
+Let $m$ denote the number of complete pairs.
+
+The mean prediction error is
+
+$$
+\operatorname{ME}
+=
+\frac{1}{m}\sum_{i=1}^{m}e_i.
+$$
+
+The mean absolute error is
+
+$$
+\operatorname{MAE}
+=
+\frac{1}{m}\sum_{i=1}^{m}|e_i|.
+$$
+
+The mean squared error is
+
+$$
+\operatorname{MSE}
+=
+\frac{1}{m}\sum_{i=1}^{m}e_i^2.
+$$
+
+The root mean squared error is
+
+$$
+\operatorname{RMSE}
+=
+\sqrt{\operatorname{MSE}}.
+$$
+
+These quantities describe different properties of predictive errors.
+
+The mean error retains the sign of the deviations, while the absolute and squared error measures prevent positive and negative errors from canceling.
+
+```{r}
+vehicle_prediction_metrics <- prediction_diagnostics(
+  vehicle_prediction
+)
+
+knitr::kable(
+  vehicle_prediction_metrics,
+  digits = 4
+)
+```
+
+We verify the numerical diagnostic calculations directly.
+
+```{r}
+vehicle_errors <-
+  vehicle_prediction_data$predicted_mpg -
+  vehicle_prediction_data$actual_mpg
+
+stopifnot(
+  isTRUE(all.equal(
+    vehicle_prediction_metrics$mean_error,
+    mean(vehicle_errors)
+  )),
+  isTRUE(all.equal(
+    vehicle_prediction_metrics$mae,
+    mean(abs(vehicle_errors))
+  )),
+  isTRUE(all.equal(
+    vehicle_prediction_metrics$mse,
+    mean(vehicle_errors^2)
+  )),
+  isTRUE(all.equal(
+    vehicle_prediction_metrics$rmse,
+    sqrt(mean(vehicle_errors^2))
+  ))
+)
+```
+
+These diagnostics summarize the particular evaluation records supplied to the constructor.
+
+They do not independently verify the cross-validation design or establish predictive performance in other populations.
+
+### Visualizing observed and predicted outcomes
+
+The current prediction domain does not have a registered geometry in `scientific_plot()`.
+
+However, complete observed-predicted pairs can be explicitly supplied to the relationship framework.
+
+```{r}
+vehicle_prediction_relationship <- relationship_result(
+  data = vehicle_prediction_data,
+  first = "actual_mpg",
+  second = "predicted_mpg",
+  kind = "paired",
+  key = "vehicle",
+  first_label = "Observed fuel economy",
+  second_label = "Predicted fuel economy",
+  unit = "mpg",
+  title = "Observed versus predicted fuel economy",
+  context = "Leave-one-out cross-validation"
+)
+```
+
+```{r}
+#| label: fig-continuous-prediction-comparison
+#| fig-cap: "Observed and leave-one-out predicted fuel economy for the mtcars regression model."
+#| fig-alt: "Scatterplot of predicted fuel economy against observed fuel economy, with a dashed equality line. Departures from the diagonal indicate prediction errors."
+#| fig-width: 6.5
+#| fig-height: 5.5
+
+chapter_plot(
+  scientific_plot(vehicle_prediction_relationship)
+) +
+  theme_scientivis("compact") +
+  coord_equal()
+```
+
+This figure is constructed from a separate relationship result.
+
+It should not be interpreted as a direct plotting method for the prediction result.
+
+The original prediction records and diagnostic summaries should also be retained.
+
+### Prediction availability
+
+Prediction studies may contain observations for which an actual outcome or a prediction is unavailable.
+
+The prediction constructor retains these records rather than automatically deleting them.
+
+For $N$ declared evaluation records and $m$ complete observed-predicted pairs, the pair availability proportion is
+
+$$
+A=\frac{m}{N}.
+$$
+
+Prediction accuracy measures are calculated using the complete pairs.
+
+We illustrate the distinction by introducing three unavailable predictions.
+
+```{r}
+incomplete_prediction_data <-
+  vehicle_prediction_data
+
+incomplete_prediction_data$predicted_mpg[
+  c(3, 7, 12)
+] <- NA_real_
+
+incomplete_prediction <- prediction_result(
+  data = incomplete_prediction_data,
+  key = "model",
+  observation = "vehicle",
+  actual = "actual_mpg",
+  predicted = "predicted_mpg",
+  target = "Vehicle fuel economy prediction",
+  unit = "mpg",
+  outcome_type = "continuous",
+  evaluation = "Illustrative missing-prediction scenario",
+  context = "Modified cross-validation records",
+  method = "Ordinary least squares"
+)
+
+incomplete_metrics <- prediction_diagnostics(
+  incomplete_prediction
+)
+
+incomplete_metrics[
+  ,
+  c(
+    "eligible",
+    "actual_observed",
+    "prediction_observed",
+    "paired",
+    "unpaired",
+    "pair_availability",
+    "rmse"
+  )
+]
+```
+
+The number of eligible records remains unchanged.
+
+However, the error measures are calculated from fewer complete pairs.
+
+Differences in prediction availability can affect the interpretation of comparisons between statistical methods.
+
+A method with smaller error among its available predictions is not necessarily preferable if it frequently fails to produce predictions.
+
+### Binary probability predictions
+
+For a binary outcome,
+
+$$
+Y_i\in\{0,1\},
+$$
+
+a probability prediction is a supplied value
+
+$$
+\widehat{p}_i\in[0,1].
+$$
+
+The Brier score measures the average squared probability prediction error:
+
+$$
+\operatorname{BS}
+=
+\frac{1}{m}
+\sum_{i=1}^{m}
+(\widehat{p}_i-Y_i)^2.
+$$
+
+Smaller values indicate smaller squared probability prediction errors on the evaluated records.
+
+Probability predictions can also be converted into binary classifications using an explicit threshold $\tau$:
+
+$$
+\widehat{Y}_i
+=
+\mathbf{1}(\widehat{p}_i\geq\tau).
+$$
+
+The classification results depend on the selected threshold.
+
+The Brier score does not depend on that threshold.
+
+### An illustrative binary prediction study
+
+We generate a reproducible probability prediction example.
+
+The supplied probabilities differ from the probabilities used to generate the binary outcomes.
+
+```{r}
+set.seed(4207)
+
+binary_probability <- rep(
+  c(0.1, 0.3, 0.5, 0.7, 0.9),
+  each = 100
+)
+
+generating_probability <- plogis(
+  0.35 +
+    0.75 * qlogis(binary_probability)
+)
+
+binary_prediction_data <- data.frame(
+  model = "Illustrative predictor",
+  id = as.character(
+    seq_along(binary_probability)
+  ),
+  actual = rbinom(
+    length(binary_probability),
+    size = 1,
+    prob = generating_probability
+  ),
+  probability = binary_probability
+)
+```
+
+The example is synthetic and does not represent the evaluation of an actual fitted statistical model.
+
+The generating probabilities are specified to illustrate potential discrepancies between supplied probabilities and observed event frequencies.
+
+```{r}
+binary_prediction <- prediction_result(
+  data = binary_prediction_data,
+  key = "model",
+  observation = "id",
+  actual = "actual",
+  predicted = "probability",
+  target = "Binary event prediction",
+  unit = "probability",
+  outcome_type = "binary",
+  evaluation = "Synthetic probability evaluation",
+  threshold = 0.5,
+  context = "Illustrative binary outcomes",
+  method = "Prespecified probability predictor"
+)
+
+binary_metrics <- prediction_diagnostics(
+  binary_prediction
+)
+
+knitr::kable(
+  binary_metrics,
+  digits = 4
+)
+```
+
+The binary prediction diagnostics include the Brier score, mean predicted probability, observed event rate, and threshold-dependent classification measures.
+
+### Threshold-dependent classification
+
+Let TP, FP, TN, and FN denote the numbers of true positives, false positives, true negatives, and false negatives.
+
+The corresponding classification measures are defined by
+
+$$
+\operatorname{Accuracy}
+=
+\frac{\mathrm{TP}+\mathrm{TN}}
+{\mathrm{TP}+\mathrm{FP}+\mathrm{TN}+\mathrm{FN}},
+$$
+
+$$
+\operatorname{Sensitivity}
+=
+\frac{\mathrm{TP}}
+{\mathrm{TP}+\mathrm{FN}},
+$$
+
+$$
+\operatorname{Specificity}
+=
+\frac{\mathrm{TN}}
+{\mathrm{TN}+\mathrm{FP}},
+$$
+
+and
+
+$$
+\operatorname{Precision}
+=
+\frac{\mathrm{TP}}
+{\mathrm{TP}+\mathrm{FP}}.
+$$
+
+When the corresponding denominator is zero, the current diagnostic implementation returns an undefined value represented by `NA`.
+
+We compare several classification thresholds without changing the underlying predicted probabilities.
+
+```{r}
+threshold_grid <- c(0.3, 0.5, 0.7)
+
+threshold_metrics <- do.call(
+  rbind,
+  lapply(threshold_grid, function(tau) {
+    result <- prediction_result(
+      data = binary_prediction_data,
+      key = "model",
+      observation = "id",
+      actual = "actual",
+      predicted = "probability",
+      target = "Binary event prediction",
+      unit = "probability",
+      outcome_type = "binary",
+      evaluation = "Synthetic probability evaluation",
+      threshold = tau
+    )
+
+    prediction_diagnostics(result)
+  })
+)
+
+knitr::kable(
+  threshold_metrics[
+    ,
+    c(
+      "threshold",
+      "brier",
+      "accuracy",
+      "sensitivity",
+      "specificity",
+      "precision"
+    )
+  ],
+  digits = 4
+)
+
+stopifnot(
+  length(unique(threshold_metrics$brier)) == 1L
+)
+```
+
+The Brier score remains unchanged because the underlying probability predictions remain unchanged.
+
+The classification measures can change because they depend on the selected decision threshold.
+
+### Probability calibration
+
+Probability calibration concerns the relationship between predicted event probabilities and observed event frequencies.
+
+For a probability prediction $P$, a population calibration condition is
+
+$$
+E(Y\mid P)=P.
+$$
+
+A finite-sample calibration representation can compare the mean predicted probability and observed event proportion within specified probability bins.
+
+For bin $B_j$, define
+
+$$
+\overline{p}_j
+=
+\frac{1}{n_j}
+\sum_{i\in B_j}\widehat{p}_i
+$$
+
+and
+
+$$
+\overline{y}_j
+=
+\frac{1}{n_j}
+\sum_{i\in B_j}Y_i.
+$$
+
+Only complete observed-predicted pairs contribute to these summaries.
+
+ScientiVis provides `prediction_calibration()` for calculating these quantities.
+
+```{r}
+calibration_breaks <- seq(
+  0, 1,
+  by = 0.2
+)
+
+binary_calibration <- prediction_calibration(
+  binary_prediction,
+  breaks = calibration_breaks
+)
+
+knitr::kable(
+  binary_calibration,
+  digits = 4
+)
+```
+
+The breakpoints must be strictly increasing and must span the complete probability domain from zero to one.
+
+Empty bins are retained in the numerical summary, with undefined mean probabilities and event rates.
+
+### Constructing a calibration figure
+
+The calculated calibration summaries can be passed explicitly to the relationship framework.
+
+Because relationship results require complete pairs, any empty calibration bins must first be identified and excluded from the plotted coordinate table.
+
+The complete original calibration table should remain available.
+
+```{r}
+calibration_plot_data <- binary_calibration[
+  binary_calibration$paired > 0,
+  ,
+  drop = FALSE
+]
+
+calibration_plot_data$bin_id <- as.character(
+  calibration_plot_data$bin
+)
+
+calibration_relationship <- relationship_result(
+  data = calibration_plot_data,
+  first = "mean_probability",
+  second = "event_rate",
+  key = "bin_id",
+  kind = "calibration",
+  first_label = "Mean predicted probability",
+  second_label = "Observed event proportion",
+  unit = "probability",
+  title = "Binned probability calibration",
+  context = "Synthetic binary prediction example"
+)
+```
+
+```{r}
+#| label: fig-binary-probability-calibration
+#| fig-cap: "Binned probability calibration comparing mean supplied probabilities with observed event proportions."
+#| fig-alt: "Five probability-calibration points connected by line segments. A dashed diagonal indicates equality between predicted probabilities and observed event proportions."
+#| fig-width: 6.5
+#| fig-height: 5.5
+
+chapter_plot(
+  scientific_plot(calibration_relationship)
+) +
+  theme_scientivis("compact") +
+  coord_equal()
+```
+
+The calibration template represents supplied probability summaries on the common domain from zero to one.
+
+The connected segments are graphical connections between supplied coordinates.
+
+They do not constitute a fitted calibration model.
+
+The plotted departures from equality are subject to finite-sample variation.
+
+The current representation does not automatically calculate uncertainty intervals for the calibration proportions.
+
+### Relationship and prediction constraints
+
+The relationship constructor requires complete finite paired quantities and a declared common measurement scale.
+
+Grouping is supported for paired, deviation, and calibration representations, with at most six groups.
+
+Grouped mean–difference summaries are outside the current implementation.
+
+The calibration relationship requires probabilities in $[0,1]$ and at least two distinct expected probability coordinates per group.
+
+The prediction constructor supports continuous outcomes and binary probability predictions.
+
+Unlike the relationship constructor, it retains unavailable actual outcomes and predictions for explicit accounting.
+
+These differences reflect the distinct scientific objectives of the two frameworks.
+
+The next section examines structured hypothesis-test results and their graphical representations.
+
+
+## Hypothesis-test representations
+
+Hypothesis testing provides a framework for evaluating statistical evidence concerning specified scientific hypotheses.
+
+A complete hypothesis-test result involves more than a numerical p-value. It also includes the hypotheses, test statistic, calibration procedure, decision threshold, and any applicable multiplicity adjustment.
+
+ScientiVis provides structured interfaces for organizing these quantities and constructing p-value representations.
+
+### Scientific hypotheses and test results
+
+Consider a statistical hypothesis
+
+$$
+H_0:\theta\in\Theta_0
+$$
+
+against an alternative
+
+$$
+H_1:\theta\in\Theta_1.
+$$
+
+A statistical testing procedure may produce an observed test statistic $T_{\mathrm{obs}}$ and a corresponding p-value.
+
+The interpretation of the p-value depends on the null hypothesis, alternative hypothesis, and reference distribution used for calibration.
+
+For an upper-tail testing procedure, a familiar p-value construction is
+
+$$
+p=\Pr_{H_0}(T\geq T_{\mathrm{obs}}),
+$$
+
+when the relevant null distribution is specified.
+
+Other testing procedures may involve lower-tail, two-sided, conditional, or composite-null calibrations.
+
+The ScientiVis hypothesis constructor does not automatically determine the appropriate calibration or calculate the p-value.
+
+### An illustrative treatment comparison
+
+We reuse the ToothGrowth dataset to compare mean tooth length between the two supplement delivery methods at each observed dose.
+
+For dose $d$, define
+
+$$
+\delta_d=
+\mu_{d,\mathrm{OJ}}-
+\mu_{d,\mathrm{VC}}.
+$$
+
+The hypotheses are
+
+$$
+H_{0,d}:\delta_d=0
+$$
+
+against
+
+$$
+H_{1,d}:\delta_d\neq 0.
+$$
+
+We calculate the test statistics and two-sided p-values using Welch's two-sample t-test.
+
+```{r}
+hypothesis_doses <- sort(
+  unique(ToothGrowth$dose)
+)
+
+tooth_tests <- do.call(
+  rbind,
+  lapply(hypothesis_doses, function(d) {
+    observations <- ToothGrowth[
+      ToothGrowth$dose == d,
+    ]
+
+    oj <- observations$len[
+      observations$supp == "OJ"
+    ]
+
+    vc <- observations$len[
+      observations$supp == "VC"
+    ]
+
+    test <- t.test(
+      oj,
+      vc,
+      alternative = "two.sided",
+      var.equal = FALSE
+    )
+
+    data.frame(
+      hypothesis_id = paste("Dose", d),
+      statistic = unname(test$statistic),
+      df = unname(test$parameter),
+      p.value = test$p.value,
+      null_hypothesis =
+        "OJ and VC population means are equal",
+      alternative =
+        "OJ and VC population means differ"
+    )
+  })
+)
+
+knitr::kable(
+  tooth_tests[
+    ,
+    c("hypothesis_id", "statistic", "df", "p.value")
+  ],
+  digits = 5
+)
+```
+
+The tests are calculated using ordinary R statistical functionality.
+
+Welch's procedure accommodates unequal population variances. Its classical approximate calibration relies on independent samples and appropriate distributional assumptions.
+
+### Constructing an unadjusted hypothesis result
+
+We organize the supplied test statistics and p-values using `hypothesis_from_table()`.
+
+```{r}
+tooth_hypothesis_raw <- hypothesis_from_table(
+  data = tooth_tests,
+  target = "Supplement comparison by dose",
+  statistic_name = "Welch t statistic",
+  calibration = "Welch-Satterthwaite t approximation",
+  alpha = 0.05,
+  adjustment = "none",
+  decision_basis = "raw",
+  context = "ToothGrowth dataset",
+  method = "Two-sided Welch two-sample t-tests",
+  provenance = "Dose-specific stats::t.test calculations"
+)
+
+tooth_hypothesis_raw$records
+```
+
+The table adapter uses the default columns `hypothesis_id`, `statistic`, `p.value`, `null_hypothesis`, and `alternative`.
+
+Alternative column bindings can be supplied explicitly.
+
+The original degrees of freedom remain in the source table. They are not automatically retained as an additional numerical role in the structured hypothesis result.
+
+### The deterministic decision rule
+
+For a specified significance threshold $\alpha$, the registered decision rule is
+
+$$
+D(p;\alpha)=
+\begin{cases}
+\text{Reject }H_0, & p\leq\alpha,\\
+\text{Do not reject }H_0, & p>\alpha.
+\end{cases}
+$$
+
+The constructor derives the decision from the selected p-value and declared threshold.
+
+```{r}
+tooth_hypothesis_raw$records[
+  ,
+  c("hypothesis_id", "p_raw", "decision")
+]
+```
+
+We verify the derived decisions directly.
+
+```{r}
+stopifnot(
+  identical(
+    tooth_hypothesis_raw$records$decision,
+    ifelse(
+      tooth_hypothesis_raw$records$p_raw <= 0.05,
+      "reject",
+      "do_not_reject"
+    )
+  )
+)
+```
+
+A decision not to reject the null hypothesis does not establish that the null hypothesis is true.
+
+Similarly, rejection does not by itself establish scientific importance or a causal relationship.
+
+### P-value representations
+
+The registered hypothesis geometry is `p_value`.
+
+```{r}
+tooth_raw_figure <- scientific_plot(
+  tooth_hypothesis_raw,
+  geometry = "p_value"
+)
+```
+
+The first panel of @fig-hypothesis-multiplicity-comparison shows the unadjusted decisions. The p-values address evidence against the stated hypotheses. The treatment effects and their uncertainty answer a separate question.
+
+### Multiple hypothesis testing
+
+When several hypotheses are evaluated together, the scientific objective may require control of a family-level error criterion.
+
+For example, the family-wise error rate is
+
+$$
+\operatorname{FWER}
+=
+\Pr(V\geq 1),
+$$
+
+where $V$ denotes the number of false rejections within the specified family.
+
+If $m$ independent true null hypotheses are each tested at exact level $\alpha$, then
+
+$$
+\operatorname{FWER}
+=
+1-(1-\alpha)^m.
+$$
+
+For three independent true null hypotheses tested at level 0.05, this quantity is
+
+```{r}
+1 - (1 - 0.05)^3
+```
+
+The calculation is illustrative. It does not establish the actual family-wise error rate of the ToothGrowth tests.
+
+### Holm adjustment
+
+Holm's step-down procedure controls the family-wise error rate for the declared family [@holm1979].
+
+The Holm procedure provides a step-down method for controlling the family-wise error rate.
+
+Let
+
+$$
+p_{(1)}\leq\cdots\leq p_{(m)}
+$$
+
+denote the ordered raw p-values.
+
+The corresponding Holm-adjusted p-values can be written as
+
+$$
+\widetilde p_{(i)}
+=
+\min\left\{
+1,
+\max_{1\leq j\leq i}
+\left[(m-j+1)p_{(j)}\right]
+\right\}.
+$$
+
+The adjusted values are subsequently associated with their original hypothesis identities.
+
+Under valid marginal null p-values, the Holm procedure controls the family-wise error rate without requiring independence among the tests.
+
+For illustration, we define the three dose-specific comparisons as one testing family and calculate adjusted p-values using `stats::p.adjust()`.
+
+```{r}
+tooth_tests$p_holm <- p.adjust(
+  tooth_tests$p.value,
+  method = "holm"
+)
+
+knitr::kable(
+  tooth_tests[
+    ,
+    c(
+      "hypothesis_id",
+      "p.value",
+      "p_holm"
+    )
+  ],
+  digits = 5
+)
+```
+
+The adjustment is performed outside ScientiVis.
+
+### Constructing an adjusted hypothesis result
+
+We use the explicit hypothesis constructor to organize both the raw and adjusted p-values.
+
+```{r}
+tooth_hypothesis_holm <- hypothesis_result(
+  data = tooth_tests,
+  key = "hypothesis_id",
+  statistic = "statistic",
+  p_raw = "p.value",
+  p_adjusted = "p_holm",
+  null_hypothesis = "null_hypothesis",
+  alternative = "alternative",
+  target = "Supplement comparison by dose",
+  statistic_name = "Welch t statistic",
+  calibration = "Welch-Satterthwaite t approximation",
+  alpha = 0.05,
+  adjustment = "Holm",
+  decision_basis = "adjusted",
+  family = "Three dose-specific supplement comparisons",
+  family_size = 3,
+  context = "ToothGrowth dataset",
+  method = "Two-sided Welch two-sample t-tests",
+  provenance = "stats::t.test and stats::p.adjust"
+)
+```
+
+The result retains both sets of p-values.
+
+The declared decision basis determines which set is used to derive inferential decisions.
+
+```{r}
+tooth_hypothesis_holm$records[
+  ,
+  c(
+    "hypothesis_id",
+    "p_raw",
+    "p_adjusted",
+    "decision"
+  )
+]
+```
+
+ScientiVis does not independently perform or certify the stated Holm adjustment.
+
+The adjustment name, family identity, and family size are supplied scientific declarations.
+
+### Comparing raw and adjusted decisions
+
+The following representation compares the unadjusted and adjusted results using the same graphical probability domain.
+
+```{r}
+#| label: fig-hypothesis-multiplicity-comparison
+#| fig-cap: "Comparison of raw and Holm-adjusted p-values for the same three dose-specific hypotheses."
+#| fig-subcap:
+#|   - "Raw p-values."
+#|   - "Holm-adjusted p-values."
+#| fig-alt:
+#|   - "Three raw p-values plotted against a significance threshold of 0.05."
+#|   - "The corresponding Holm-adjusted p-values plotted against the same threshold."
+#| layout-ncol: 1
+#| fig-width: 7
+#| fig-height: 4.8
+
+chapter_plot(
+  scientific_plot(tooth_hypothesis_raw)
+) +
+  theme_scientivis("compact")
+
+chapter_plot(
+  scientific_plot(tooth_hypothesis_holm)
+) +
+  theme_scientivis("compact")
+```
+
+We also examine the numerical decisions directly.
+
+```{r}
+hypothesis_decision_table <- data.frame(
+  hypothesis =
+    tooth_hypothesis_raw$records$hypothesis_id,
+  raw_p =
+    tooth_hypothesis_raw$records$p_raw,
+  adjusted_p =
+    tooth_hypothesis_holm$records$p_adjusted,
+  raw_decision =
+    tooth_hypothesis_raw$records$decision,
+  adjusted_decision =
+    tooth_hypothesis_holm$records$decision
+)
+
+knitr::kable(
+  hypothesis_decision_table,
+  digits = 5
+)
+```
+
+The raw and adjusted representations concern the same scientific hypotheses.
+
+However, the p-values used for the decisions differ.
+
+This is a change in inferential specification, not merely a change in graphical appearance.
+
+### Unknown or unavailable test information
+
+The structured hypothesis framework can retain unavailable numerical quantities and selected unknown declarations.
+
+For example, an unavailable p-value should not be replaced by zero or one merely to produce a graphical point.
+
+We construct an illustrative incomplete hypothesis table.
+
+```{r}
+incomplete_tests <- tooth_tests
+
+incomplete_tests$p.value[2] <- NA_real_
+
+incomplete_hypothesis <- hypothesis_from_table(
+  data = incomplete_tests,
+  target = "Incomplete hypothesis-test example",
+  statistic_name = "Welch t statistic",
+  calibration = "Welch-Satterthwaite t approximation",
+  alpha = 0.05,
+  adjustment = "none",
+  decision_basis = "raw",
+  context = "Illustrative missing p-value",
+  method = "Welch two-sample t-tests"
+)
+
+incomplete_hypothesis$records[
+  ,
+  c("hypothesis_id", "p_raw", "decision")
+]
+```
+
+The corresponding decision is unknown.
+
+The current p-value template requires all displayed p-values and the significance threshold to be available before a plot can be constructed.
+
+```{r}
+tryCatch(
+  as_ggplot(
+    scientific_plot(incomplete_hypothesis)
+  ),
+  error = function(e) {
+    conditionMessage(e)
+  }
+)
+```
+
+This behavior prevents silent omission of unavailable required plotting values.
+
+The incomplete scientific result remains available for inspection.
+
+### Structural requirements
+
+The hypothesis framework requires unique statistical record keys and valid source-column bindings.
+
+Known raw and adjusted p-values must lie in $[0,1]$.
+
+A known significance threshold must lie strictly between zero and one.
+
+When `adjustment = "none"`, decisions must use raw p-values, and adjustment family information must not be supplied.
+
+When a known adjustment family size is declared, it cannot be smaller than the number of represented hypothesis records.
+
+These checks establish selected structural properties of the supplied result.
+
+They do not establish that the p-values have valid null distributions or that a stated multiplicity procedure controls its intended error criterion.
+
+### Scientific interpretation
+
+A hypothesis-test representation should preserve the distinction among the following quantities.
+
+| Quantity | Interpretation |
+|----------|----------------|
+| Test statistic | Numerical output of the testing procedure. |
+| Raw p-value | Evidence measure under the stated calibration. |
+| Adjusted p-value | Supplied value associated with a multiplicity procedure. |
+| Significance threshold | Declared numerical decision criterion. |
+| Decision | Result of applying the stated threshold rule. |
+| Effect estimate | Magnitude of the estimated scientific quantity. |
+
+A p-value is not the probability that the null hypothesis is true.
+
+A smaller p-value does not necessarily correspond to a larger scientific effect.
+
+Hypothesis-test graphics should therefore be interpreted alongside appropriate effect estimates, uncertainty summaries, and scientific context.
+
+The next section examines simulation studies and the representation of statistical operating characteristics.
+
+
+## Simulation studies and operating characteristics
+
+Simulation studies provide a computational framework for investigating the behavior of statistical procedures under specified data-generating mechanisms.
+
+Unlike an analysis of a single observed dataset, a simulation study examines statistical behavior across repeated generated datasets.
+
+Scientific graphics communicate the resulting operating characteristics, including rejection probabilities, coverage probabilities, estimation accuracy, and computational reliability.
+
+### The structure of a simulation study
+
+Specify the data-generating mechanism, estimands and performance measures before running a study [@morris2019]. The count and replication adapters below put these inputs on the same reporting basis.
+
+Let $\theta$ denote a generating parameter and let
+
+$$
+Y^{(1)},\ldots,Y^{(B)}
+$$
+
+denote independently generated datasets under a specified simulation configuration.
+
+A statistical procedure is applied to each dataset.
+
+The resulting quantities may include parameter estimates, confidence intervals, hypothesis-test decisions, and computational status indicators.
+
+The scientific objective is to summarize the behavior of the procedure across replications.
+
+A simulation configuration may distinguish sample sizes, generating parameter values, statistical methods, distributional assumptions, or other scientifically relevant conditions.
+
+These identities should remain explicit in the resulting simulation summaries.
+
+### Event-based operating characteristics
+
+Many statistical operating characteristics can be expressed as probabilities of specified events.
+
+Let
+
+$$
+I_b=
+\mathbf{1}(E_b)
+$$
+
+indicate whether event $E_b$ occurred during replication $b$.
+
+When every replication produces an available event indicator, the empirical event probability is
+
+$$
+\widehat{\pi}
+=
+\frac{1}{B}\sum_{b=1}^{B}I_b.
+$$
+
+Different event definitions produce different operating characteristics.
+
+| Event | Operating characteristic |
+|-------|--------------------------|
+| Rejecting a true null hypothesis | Type I error probability |
+| Rejecting a false null hypothesis | Statistical power |
+| An interval containing the generating parameter | Coverage probability |
+| A numerical procedure failing | Failure probability |
+
+Although these characteristics share a mathematical form, they represent different scientific events.
+
+Their interpretation depends on the simulation configuration and event definition.
+
+### An illustrative power study
+
+Consider independent observations generated from
+
+$$
+Y_i\sim N(\mu,1).
+$$
+
+We investigate the one-sample Student t-test of
+
+$$
+H_0:\mu=0
+$$
+
+against
+
+$$
+H_1:\mu\neq 0.
+$$
+
+For each generated dataset, the test statistic is
+
+$$
+T=
+\frac{\overline{Y}}{S/\sqrt{n}},
+$$
+
+where $S$ denotes the sample standard deviation.
+
+Under the null hypothesis, the statistic follows a Student t distribution with $n-1$ degrees of freedom.
+
+We examine two sample sizes and five generating mean values using 2,000 replications per configuration.
+
+```{r}
+set.seed(4208)
+
+simulation_design <- expand.grid(
+  sample_size = c(20, 50),
+  generating_mean = seq(0, 0.8, by = 0.2)
+)
+
+B <- 2000
+simulation_alpha <- 0.05
+
+power_records <- do.call(
+  rbind,
+  lapply(
+    seq_len(nrow(simulation_design)),
+    function(i) {
+      n <- simulation_design$sample_size[i]
+      mu <- simulation_design$generating_mean[i]
+
+      rejected <- replicate(B, {
+        y <- rnorm(n, mean = mu, sd = 1)
+
+        statistic <- mean(y) /
+          (sd(y) / sqrt(n))
+
+        p_value <- 2 * pt(
+          -abs(statistic),
+          df = n - 1
+        )
+
+        p_value <= simulation_alpha
+      })
+
+      data.frame(
+        sample_size = as.character(n),
+        generating_mean = sprintf("%.1f", mu),
+        eligible = B,
+        observed = sum(!is.na(rejected)),
+        events = sum(rejected, na.rm = TRUE),
+        rate = mean(rejected, na.rm = TRUE)
+      )
+    }
+  )
+)
+
+knitr::kable(
+  power_records,
+  digits = 4
+)
+```
+
+At a generating mean of zero, the rejection rate estimates the Type I error probability.
+
+At nonzero generating means, the rejection rate estimates statistical power.
+
+The same rejection event therefore has different scientific interpretations under different generating configurations.
+
+### Constructing a structured simulation result
+
+ScientiVis provides `simulation_result()` for organizing event-based simulation summaries.
+
+```{r}
+normal_power_result <- simulation_result(
+  data = power_records,
+  key = c("sample_size", "generating_mean"),
+  eligible = "eligible",
+  observed = "observed",
+  events = "events",
+  rate = "rate",
+  denominator = "observed",
+  target = "Empirical rejection probability",
+  context = "Normal one-sample t-test simulation",
+  method = "Two-sided t-test at alpha = 0.05",
+  provenance = "2,000 replications per configuration"
+)
+
+normal_power_result$records
+```
+
+The records distinguish the number of eligible replications, available event indicators, observed events, and reported event rates.
+
+The denominator declaration identifies the intended interpretation of the supplied rate.
+
+The original simulation code and generating configurations should be retained alongside the structured result.
+
+### Point and trajectory representations
+
+The registered simulation geometries include point, line-point, and reliability representations.
+
+A line-point representation is useful when a simulation configuration contains an ordered numerical index.
+
+```{r}
+normal_power_figure <- scientific_plot(
+  normal_power_result,
+  geometry = "line_point",
+  x_key = "generating_mean",
+  group_key = "sample_size"
+)
+```
+
+```{r}
+#| label: fig-simulation-power-curves
+#| fig-cap: "Empirical rejection probabilities for two sample sizes across generating mean values. Each configuration contains 2,000 simulated datasets."
+#| fig-alt: "Two rejection-rate curves plotted against generating mean. Rejection probabilities generally increase as the generating mean moves away from zero, with greater power expected for the larger sample size."
+#| fig-width: 8
+#| fig-height: 6
+
+chapter_plot(normal_power_figure) +
+  labs(caption = "Two-sided one-sample t test, alpha = 0.05.\n2,000 available replications per configuration.\nThe table reports eligible, observed and event counts.") +
+  theme_scientivis("compact", base_size = 10)
+```
+
+The connecting segments organize the rejection rates evaluated at the supplied generating parameter values.
+
+They do not establish the exact rejection probability at intermediate parameter values.
+
+### Comparing simulation results with theoretical power
+
+The simulation example also permits an analytical reference calculation.
+
+Under a generating mean $\mu$, the test statistic follows a noncentral t distribution with degrees of freedom $n-1$ and noncentrality parameter
+
+$$
+\lambda=\sqrt{n}\mu.
+$$
+
+Let
+
+$$
+c=t_{n-1,1-\alpha/2}.
+$$
+
+The theoretical two-sided rejection probability is
+
+$$
+\pi(\mu,n)
+=
+\Pr(T_{n-1,\lambda}<-c)
++
+\Pr(T_{n-1,\lambda}>c).
+$$
+
+We calculate this reference independently of the simulation.
+
+```{r}
+power_records$theoretical <- mapply(
+  function(n, mu) {
+    critical <- qt(
+      1 - simulation_alpha / 2,
+      df = n - 1
+    )
+
+    ncp <- sqrt(n) * mu
+
+    pt(
+      -critical,
+      df = n - 1,
+      ncp = ncp
+    ) +
+      pt(
+        critical,
+        df = n - 1,
+        ncp = ncp,
+        lower.tail = FALSE
+      )
+  },
+  as.numeric(power_records$sample_size),
+  as.numeric(power_records$generating_mean)
+)
+
+knitr::kable(
+  power_records[
+    ,
+    c(
+      "sample_size",
+      "generating_mean",
+      "rate",
+      "theoretical"
+    )
+  ],
+  digits = 4
+)
+```
+
+The theoretical calculation provides a reference against which the empirical rejection rates can be compared.
+
+Disagreement may arise from ordinary Monte Carlo variation, numerical implementation errors, or inconsistency between the simulation and reference specifications.
+
+### Monte Carlo uncertainty
+
+An empirical simulation rate is itself a numerical estimate based on a finite number of replications.
+
+For $B$ independent Bernoulli event indicators with a common event probability $\pi$,
+
+$$
+\operatorname{Var}(\widehat{\pi})
+=
+\frac{\pi(1-\pi)}{B}.
+$$
+
+The corresponding estimated Monte Carlo standard error is
+
+$$
+\widehat{\operatorname{MCSE}}
+=
+\sqrt{
+\frac{\widehat{\pi}(1-\widehat{\pi})}{B}
+}.
+$$
+
+We calculate the estimated Monte Carlo standard errors for the complete simulation configurations.
+
+```{r}
+power_records$mcse <- sqrt(
+  power_records$rate *
+    (1 - power_records$rate) /
+    power_records$observed
+)
+
+power_records$discrepancy <-
+  power_records$rate -
+  power_records$theoretical
+
+knitr::kable(
+  power_records[
+    ,
+    c(
+      "sample_size",
+      "generating_mean",
+      "rate",
+      "theoretical",
+      "mcse",
+      "discrepancy"
+    )
+  ],
+  digits = 4
+)
+```
+
+Monte Carlo uncertainty concerns the precision with which an operating characteristic is estimated by the simulation.
+
+It is distinct from the statistical uncertainty associated with an individual fitted model.
+
+The plug-in Monte Carlo standard error can be zero when every replication has the same event indicator. This should not be interpreted as proof that the population event probability is known exactly.
+
+### Eligible and observed replications
+
+A simulation study may contain replications for which the intended statistical output is unavailable.
+
+Let
+
+$$
+B_{\mathrm{eligible}}
+$$
+
+denote the number of eligible replications, and let
+
+$$
+B_{\mathrm{observed}}
+$$
+
+denote the number producing available event indicators.
+
+If $R$ observed events occur, the event rate among available outcomes is
+
+$$
+\widehat{\pi}_{\mathrm{observed}}
+=
+\frac{R}{B_{\mathrm{observed}}}.
+$$
+
+Alternatively, the observed-event proportion relative to all eligible replications is
+
+$$
+\widehat{\pi}_{\mathrm{eligible}}
+=
+\frac{R}{B_{\mathrm{eligible}}}.
+$$
+
+These quantities answer different questions when some outcomes are unavailable.
+
+The eligible-denominator proportion counts only observed events in its numerator. It does not impute statistical decisions for unavailable replications.
+
+### Comparing denominator conventions
+
+Consider two hypothetical methods evaluated across 1,000 eligible replications each.
+
+```{r}
+simulation_accounting <- data.frame(
+  method = c("Method A", "Method B"),
+  eligible = c(1000, 1000),
+  observed = c(1000, 700),
+  events = c(800, 600)
+)
+
+simulation_accounting$rate_observed <-
+  simulation_accounting$events /
+  simulation_accounting$observed
+
+simulation_accounting$rate_eligible <-
+  simulation_accounting$events /
+  simulation_accounting$eligible
+
+simulation_accounting$unavailable <-
+  simulation_accounting$eligible -
+  simulation_accounting$observed
+
+knitr::kable(
+  simulation_accounting,
+  digits = 4
+)
+```
+
+Method B has a larger observed-event rate among available outcomes, but substantially lower availability.
+
+Consequently, a comparison based exclusively on observed-event rates may provide an incomplete description of methodological performance.
+
+We construct separate structured results for the two denominator conventions.
+
+```{r}
+observed_rate_result <- simulation_result(
+  data = simulation_accounting,
+  key = "method",
+  eligible = "eligible",
+  observed = "observed",
+  events = "events",
+  rate = "rate_observed",
+  denominator = "observed",
+  target = "Event rate among observed outcomes",
+  context = "Hypothetical simulation accounting"
+)
+
+eligible_rate_result <- simulation_result(
+  data = simulation_accounting,
+  key = "method",
+  eligible = "eligible",
+  observed = "observed",
+  events = "events",
+  rate = "rate_eligible",
+  denominator = "eligible",
+  target = "Observed events per eligible replication",
+  context = "Hypothetical simulation accounting"
+)
+```
+
+The two results retain identical counts but different reported rates and denominator declarations.
+
+### Computational reliability
+
+The proportion of unavailable event outcomes is
+
+$$
+\widehat{q}
+=
+\frac{
+B_{\mathrm{eligible}}-
+B_{\mathrm{observed}}
+}{
+B_{\mathrm{eligible}}
+}.
+$$
+
+The registered reliability geometry represents this quantity.
+
+```{r}
+#| label: fig-simulation-reliability
+#| fig-cap: "Unavailable outcome proportions for two hypothetical simulation methods."
+#| fig-alt: "Two points compare unavailable outcomes per eligible replication. Method A has zero unavailable outcomes, while Method B has an unavailable proportion of 0.30."
+#| fig-width: 7
+#| fig-height: 4.5
+
+chapter_plot(
+  scientific_plot(
+    observed_rate_result,
+    geometry = "reliability"
+  )
+) +
+  theme_scientivis("compact") +
+  labs(title = "Simulation outcome availability",
+       y = "Unavailable proportion")
+```
+
+Availability is not the same as numerical accuracy or statistical validity.
+
+Furthermore, an unavailable outcome does not automatically establish a particular reason for failure.
+
+The cause of unavailability should be documented through the underlying simulation workflow.
+
+### Confidence interval coverage
+
+Suppose that replication $b$ produces a confidence interval
+
+$$
+[L_b,U_b]
+$$
+
+for generating parameter $\theta_0$.
+
+Its coverage indicator is
+
+$$
+C_b=
+\mathbf{1}(L_b\leq\theta_0\leq U_b).
+$$
+
+The empirical coverage probability among available intervals is
+
+$$
+\widehat{C}
+=
+\frac{1}{B_{\mathrm{observed}}}
+\sum_{b:\,\mathrm{available}} C_b.
+$$
+
+The nominal confidence level provides the intended coverage reference.
+
+For example, a nominal 95% confidence procedure may be evaluated by comparing its empirical coverage with 0.95.
+
+We illustrate this using the classical Student t confidence interval for a normal population mean.
+
+```{r}
+set.seed(4209)
+
+coverage_n <- 20
+coverage_truth <- 0.5
+
+estimation_replications <- do.call(
+  rbind,
+  lapply(seq_len(B), function(b) {
+    y <- rnorm(
+      coverage_n,
+      mean = coverage_truth,
+      sd = 1
+    )
+
+    estimate <- mean(y)
+    se <- sd(y) / sqrt(coverage_n)
+    margin <- qt(
+      0.975,
+      df = coverage_n - 1
+    ) * se
+
+    data.frame(
+      replication = as.character(b),
+      estimate = estimate,
+      truth = coverage_truth,
+      lower = estimate - margin,
+      upper = estimate + margin
+    )
+  })
+)
+
+coverage_indicators <- with(
+  estimation_replications,
+  lower <= truth & truth <= upper
+)
+
+coverage_table <- data.frame(
+  method = "Student t interval",
+  eligible = B,
+  observed = sum(!is.na(coverage_indicators)),
+  events = sum(coverage_indicators, na.rm = TRUE),
+  rate = mean(coverage_indicators, na.rm = TRUE)
+)
+
+normal_coverage_result <- simulation_result(
+  data = coverage_table,
+  key = "method",
+  eligible = "eligible",
+  observed = "observed",
+  events = "events",
+  rate = "rate",
+  denominator = "observed",
+  target = "Empirical confidence interval coverage",
+  context = "Normal population mean; nominal level 0.95",
+  method = "Classical Student t confidence interval"
+)
+
+normal_coverage_result$records
+```
+
+The event being summarized is interval coverage, not hypothesis rejection.
+
+The scientific target declaration preserves this distinction even though both results use the same event-count framework.
+
+### Continuous estimation operating characteristics
+
+Simulation studies also evaluate the numerical behavior of estimators across replications.
+
+Let $\widehat{\theta}_b$ denote the estimate obtained during replication $b$.
+
+For a common generating parameter $\theta_0$, define the estimation error
+
+$$
+e_b=\widehat{\theta}_b-\theta_0.
+$$
+
+The empirical bias is
+
+$$
+\widehat{\operatorname{Bias}}
+=
+\frac{1}{B}\sum_{b=1}^{B}e_b.
+$$
+
+The empirical standard deviation is
+
+$$
+s_{\widehat{\theta}}
+=
+\left[
+\frac{1}{B-1}
+\sum_{b=1}^{B}
+(\widehat{\theta}_b-
+\overline{\widehat{\theta}})^2
+\right]^{1/2}.
+$$
+
+The mean squared error is
+
+$$
+\widehat{\operatorname{MSE}}
+=
+\frac{1}{B}\sum_{b=1}^{B}e_b^2,
+$$
+
+and the root mean squared error is
+
+$$
+\widehat{\operatorname{RMSE}}
+=
+\sqrt{\widehat{\operatorname{MSE}}}.
+$$
+
+These measures describe complementary aspects of estimator performance.
+
+### The empirical bias-variance decomposition
+
+When the generating parameter is constant across the evaluated replications, the finite-sample decomposition is
+
+$$
+\widehat{\operatorname{MSE}}
+=
+\frac{B-1}{B}s_{\widehat{\theta}}^2
++
+\widehat{\operatorname{Bias}}^2.
+$$
+
+The factor $(B-1)/B$ arises because the sample variance uses denominator $B-1$, whereas the mean squared error uses denominator $B$.
+
+We verify the identity using the preceding normal-mean simulation.
+
+```{r}
+estimation_errors <- with(
+  estimation_replications,
+  estimate - truth
+)
+
+estimation_bias <- mean(estimation_errors)
+estimation_sd <- sd(
+  estimation_replications$estimate
+)
+estimation_mse <- mean(estimation_errors^2)
+
+estimation_performance <- data.frame(
+  replications = B,
+  bias = estimation_bias,
+  empirical_sd = estimation_sd,
+  mse = estimation_mse,
+  rmse = sqrt(estimation_mse),
+  bias_mcse = sd(estimation_errors) / sqrt(B)
+)
+
+knitr::kable(
+  estimation_performance,
+  digits = 5
+)
+
+stopifnot(
+  isTRUE(all.equal(
+    estimation_mse,
+    ((B - 1) / B) * estimation_sd^2 +
+      estimation_bias^2
+  ))
+)
+```
+
+For this illustrative model, the sample mean has theoretical expectation $\theta_0$ and variance $1/n$.
+
+The empirical summaries can therefore be compared with known analytical properties.
+
+### Visualizing the estimator distribution
+
+The replicate-level estimates can also be represented using the distribution framework introduced in Section 4.5.
+
+```{r}
+simulation_estimate_distribution <-
+  distribution_result(
+    data = estimation_replications,
+    value = "estimate",
+    key = "replication",
+    kind = "density",
+    bandwidth = 0.07,
+    grid = seq(-0.5, 1.5, length.out = 300),
+    title = "Sampling distribution of the sample mean",
+    unit = "Response units",
+    context = "Normal mean simulation; n = 20"
+  )
+```
+
+```{r}
+#| label: fig-simulation-estimator-distribution
+#| fig-cap: "Gaussian kernel density estimate of the replicate-level sample means from the normal-mean simulation."
+#| fig-alt: "A smoothed sampling distribution of 2,000 sample mean estimates, expected to be concentrated around the generating mean of 0.5."
+#| fig-width: 7
+#| fig-height: 4.8
+
+chapter_plot(
+  scientific_plot(
+    simulation_estimate_distribution
+  )
+) +
+  theme_scientivis("compact")
+```
+
+This figure describes the empirical distribution of the estimator across generated datasets.
+
+It is not a distribution of the individual observations within one generated dataset.
+
+### Scientific interpretation
+
+A reported rate describes its stated event and denominator. A reported estimate and its uncertainty answer separate questions from a decision rule.
+
+### Constructing simulation results from counts
+
+When eligible counts, observed counts, and event counts are already available, `simulation_from_counts()` calculates the reported rates using the specified denominator.
+
+```{r}
+power_count_result <- simulation_from_counts(
+  data = power_records,
+  key = c("sample_size", "generating_mean"),
+  denominator = "observed",
+  target = "Empirical rejection probability",
+  context = "Normal one-sample t-test simulation",
+  method = "Two-sided t-test at alpha = 0.05"
+)
+
+stopifnot(
+  identical(
+    power_count_result$records,
+    normal_power_result$records
+  )
+)
+```
+
+Unlike the explicit `simulation_result()` constructor, the count adapter calculates the rate directly from the supplied counts.
+
+A zero denominator produces an unavailable rate rather than an artificial zero.
+
+### Constructing results from individual replications
+
+When individual simulation outcomes are available, `simulation_from_replications()` provides an additional construction interface.
+
+Each supplied row represents an eligible replication.
+
+The outcome is recorded as:
+
+- `1` or `TRUE` when the event occurs.
+- `0` or `FALSE` when the event does not occur.
+- `NA` when the outcome is unavailable.
+
+For the confidence interval simulation introduced earlier, we construct a result directly from the individual coverage indicators.
+
+```{r}
+coverage_replication_data <- data.frame(
+  method = "Student t interval",
+  replication = estimation_replications$replication,
+  covered = coverage_indicators
+)
+
+coverage_replication_result <-
+  simulation_from_replications(
+    data = coverage_replication_data,
+    key = "method",
+    replication = "replication",
+    outcome = "covered",
+    denominator = "observed",
+    target = "Empirical confidence interval coverage",
+    context = "Normal population mean",
+    method = "Classical Student t confidence interval"
+  )
+
+stopifnot(
+  identical(
+    coverage_replication_result$records,
+    normal_coverage_result$records
+  )
+)
+```
+
+The combination of configuration and replication identities must be unique.
+
+The adapter does not infer replications that are absent from the supplied table.
+
+Consequently, unavailable outcomes should be retained explicitly when they belong to the eligible simulation design.
+
+### Simulation diagnostics and completion bounds
+
+The display in @fig-simulation-completion-bounds separates unavailable decisions from observed events.
+
+The `simulation_diagnostics()` interface calculates several complementary summaries from event-based simulation results.
+
+```{r}
+accounting_diagnostics <- simulation_diagnostics(
+  observed_rate_result
+)
+
+knitr::kable(
+  accounting_diagnostics[
+    ,
+    c(
+      "method",
+      "missing",
+      "availability",
+      "conditional_rate",
+      "eligible_event_rate",
+      "completion_lower",
+      "completion_upper"
+    )
+  ],
+  digits = 4
+)
+```
+
+Let $N$ denote the number of eligible replications, $M$ the number of available outcomes, and $R$ the number of observed events.
+
+If every unavailable outcome were eventually completed with a binary event indicator, the smallest possible completed event proportion would be
+
+$$
+\pi_{\min}=\frac{R}{N}.
+$$
+
+The largest possible completed event proportion would be
+
+$$
+\pi_{\max}
+=
+\frac{R+N-M}{N}.
+$$
+
+Therefore, without additional information about the unavailable outcomes, the completed finite-replication event proportion must lie within
+
+$$
+\left[
+\frac{R}{N},
+\frac{R+N-M}{N}
+\right].
+$$
+
+These are completion bounds for the declared finite collection of replications.
+
+They are not confidence intervals for the population event probability.
+
+We verify the bounds directly.
+
+```{r}
+stopifnot(
+  isTRUE(all.equal(
+    accounting_diagnostics$completion_lower,
+    accounting_diagnostics$events /
+      accounting_diagnostics$eligible
+  )),
+  isTRUE(all.equal(
+    accounting_diagnostics$completion_upper,
+    (
+      accounting_diagnostics$events +
+        accounting_diagnostics$missing
+    ) / accounting_diagnostics$eligible
+  ))
+)
+```
+
+The width of the completion interval is
+
+$$
+\pi_{\max}-\pi_{\min}
+=
+\frac{N-M}{N}.
+$$
+
+Consequently, the interval becomes wider as more simulation outcomes become unavailable.
+
+### Visualizing simulation completion bounds
+
+The completion bounds can be supplied explicitly to the categorical comparison framework.
+
+```{r}
+completion_comparison <- comparison_result(
+  data = accounting_diagnostics,
+  category = "method",
+  value = "eligible_event_rate",
+  key = "method",
+  kind = "dot_interval",
+  lower = "completion_lower",
+  upper = "completion_upper",
+  bounds_meaning =
+    "Finite-replication completion bounds; not confidence intervals",
+  category_order = c("Method A", "Method B"),
+  orientation = "horizontal",
+  category_label = "Simulation method",
+  title = "Simulation event completion bounds",
+  unit = "proportion",
+  context = "Hypothetical unavailable-outcome example"
+)
+```
+
+```{r}
+#| label: fig-simulation-completion-bounds
+#| fig-cap: "Completion bounds for hypothetical simulation methods with different outcome availability. Points indicate observed events per eligible replication."
+#| fig-alt: "Method A has a collapsed completion interval at 0.8. Method B has an interval extending from 0.6 to 0.9 because 30 percent of its outcomes are unavailable."
+#| fig-width: 7
+#| fig-height: 4.5
+
+chapter_plot(
+  scientific_plot(completion_comparison)
+) +
+  theme_scientivis("compact") +
+  coord_cartesian(xlim = c(0, 1))
+```
+
+The point identifies the observed-event proportion relative to all eligible replications.
+
+The interval describes the possible completed proportions under binary completion of the unavailable outcomes.
+
+The figure does not assign event outcomes to the unavailable replications.
+
+### Built-in Monte Carlo standard errors
+
+For an appropriate independent Bernoulli sampling design, the simulation diagnostic interface can calculate plug-in Monte Carlo standard errors.
+
+```{r}
+power_diagnostics <- simulation_diagnostics(
+  power_count_result,
+  sampling = "iid_bernoulli"
+)
+
+knitr::kable(
+  power_diagnostics[
+    ,
+    c(
+      "sample_size",
+      "generating_mean",
+      "rate",
+      "availability",
+      "mcse"
+    )
+  ],
+  digits = 5
+)
+```
+
+The declared sampling choice determines whether the Monte Carlo standard error is calculated.
+
+The default sampling choice is `"none"`, which leaves the MCSE unavailable.
+
+The `"iid_bernoulli"` declaration requests the calculation
+
+$$
+\sqrt{
+\frac{\widehat{\pi}(1-\widehat{\pi})}{D}
+},
+$$
+
+where $D$ is the declared rate denominator.
+
+The researcher remains responsible for justifying the sampling interpretation.
+
+In particular, unavailable outcomes may invalidate an unconditional interpretation of an observed-case event rate.
+
+### Structured continuous simulation results
+
+The continuous simulation framework retains individual estimates and their corresponding generating values.
+
+We reuse the normal-mean estimation replications calculated earlier.
+
+```{r}
+continuous_replication_data <-
+  estimation_replications
+
+continuous_replication_data$method <-
+  "Sample mean"
+
+normal_continuous_result <-
+  continuous_simulation_result(
+    data = continuous_replication_data,
+    key = "method",
+    replication = "replication",
+    estimate = "estimate",
+    truth = "truth",
+    target = "Normal population mean estimation",
+    unit = "Response units",
+    context = "Normal mean simulation; n = 20",
+    method = "Sample mean",
+    sampling = "iid_observed_errors"
+  )
+
+head(normal_continuous_result$records)
+```
+
+The result retains the supplied estimates and truths and derives the corresponding estimation errors and availability indicators.
+
+Every replication must have a known finite generating value.
+
+An unavailable estimate may be represented explicitly by `NA`.
+
+### Continuous simulation diagnostics
+
+The continuous simulation diagnostic interface calculates observed-case estimation summaries.
+
+```{r}
+normal_continuous_diagnostics <-
+  continuous_simulation_diagnostics(
+    normal_continuous_result
+  )
+
+knitr::kable(
+  normal_continuous_diagnostics[
+    ,
+    c(
+      "eligible",
+      "observed",
+      "availability",
+      "bias",
+      "error_sd",
+      "mse",
+      "rmse",
+      "mae",
+      "decomposition_residual"
+    )
+  ],
+  digits = 6
+)
+```
+
+We compare these results with the independently calculated summaries.
+
+```{r}
+stopifnot(
+  isTRUE(all.equal(
+    normal_continuous_diagnostics$bias,
+    estimation_bias
+  )),
+  isTRUE(all.equal(
+    normal_continuous_diagnostics$error_sd,
+    estimation_sd
+  )),
+  isTRUE(all.equal(
+    normal_continuous_diagnostics$mse,
+    estimation_mse
+  )),
+  isTRUE(all.equal(
+    normal_continuous_diagnostics$rmse,
+    sqrt(estimation_mse)
+  )),
+  isTRUE(all.equal(
+    normal_continuous_diagnostics$mae,
+    mean(abs(estimation_errors))
+  )),
+  abs(
+    normal_continuous_diagnostics$decomposition_residual
+  ) < 1e-12
+)
+```
+
+The equality between the error standard deviation and the estimate standard deviation in this example follows from the constant generating parameter.
+
+When generating values differ across replications, the distinction between estimate variation and error variation must be retained.
+
+### Monte Carlo uncertainty for continuous summaries
+
+Let $e_1,\ldots,e_m$ denote the available estimation errors.
+
+Under an appropriate independent and identically distributed observed-error sampling design, the Monte Carlo standard error of empirical bias is estimated by
+
+$$
+\widehat{\operatorname{MCSE}}_{\mathrm{Bias}}
+=
+\frac{s_e}{\sqrt{m}}.
+$$
+
+For empirical mean squared error,
+
+$$
+\widehat{\operatorname{MCSE}}_{\mathrm{MSE}}
+=
+\frac{s_{e^2}}{\sqrt{m}},
+$$
+
+where $s_{e^2}$ denotes the sample standard deviation of the squared errors.
+
+The delta-method approximation for positive empirical RMSE is
+
+$$
+\widehat{\operatorname{MCSE}}_{\mathrm{RMSE}}
+\approx
+\frac{
+\widehat{\operatorname{MCSE}}_{\mathrm{MSE}}
+}{
+2\widehat{\operatorname{RMSE}}
+}.
+$$
+
+The mean absolute error MCSE is calculated from the sample standard deviation of the absolute errors.
+
+```{r}
+normal_continuous_diagnostics[
+  ,
+  c(
+    "mcse_bias",
+    "mcse_mse",
+    "mcse_rmse_delta",
+    "mcse_mae"
+  )
+]
+```
+
+These calculations are enabled through the `"iid_observed_errors"` sampling declaration.
+
+The default `"none"` declaration leaves the Monte Carlo standard errors unavailable.
+
+The implementation does not independently verify the sampling assumptions.
+
+### Unavailable continuous estimates
+
+We illustrate the effect of unavailable estimates using a modified copy of the normal-mean simulation records.
+
+```{r}
+incomplete_continuous_data <-
+  continuous_replication_data
+
+incomplete_continuous_data$estimate[
+  seq_len(100)
+] <- NA_real_
+
+incomplete_continuous_result <-
+  continuous_simulation_result(
+    data = incomplete_continuous_data,
+    key = "method",
+    replication = "replication",
+    estimate = "estimate",
+    truth = "truth",
+    target = "Normal population mean estimation",
+    unit = "Response units",
+    context = "Illustrative unavailable estimates",
+    method = "Sample mean",
+    sampling = "none"
+  )
+
+incomplete_continuous_diagnostics <-
+  continuous_simulation_diagnostics(
+    incomplete_continuous_result
+  )
+
+incomplete_continuous_diagnostics[
+  ,
+  c(
+    "eligible",
+    "observed",
+    "missing",
+    "availability",
+    "bias",
+    "rmse"
+  )
+]
+```
+
+The eligible replication count remains unchanged, but the estimation performance summaries are calculated from available errors.
+
+Good observed-case estimation accuracy does not establish good performance over the unavailable replications.
+
+Unlike bounded binary event outcomes, continuous estimation errors do not generally admit finite completion bounds without further justified restrictions.
+
+### Representing continuous simulation results
+
+The continuous simulation domain does not currently have a registered geometry in `scientific_plot()`.
+
+Its original replication records and numerical diagnostic summaries can be retained and used to construct separate scientific figures.
+
+For example, the estimator-distribution figure introduced earlier uses a distribution result constructed from the replicate-level estimates.
+
+This separation preserves the distinction between the original simulation evidence and a particular derived graphical representation.
+
+## Likelihood profiles and model comparisons
+
+Likelihood-based methods provide a framework for parameter estimation, statistical inference, and model comparison.
+
+Graphical representations of likelihood functions can help researchers examine the behavior of statistical objectives, while information criteria provide numerical summaries for comparing appropriately specified fitted models.
+
+ScientiVis supports the representation of supplied likelihood coordinates and structured model-comparison results.
+
+It does not itself maximize the likelihood functions considered in this section.
+
+### Likelihood functions
+
+Let $y$ denote observed data and let $\boldsymbol{\theta}$ denote a statistical parameter vector.
+
+The likelihood function is
+
+$$
+L(\boldsymbol{\theta};y)
+=
+f(y;\boldsymbol{\theta}),
+$$
+
+viewed as a function of the parameter vector for the fixed observed data.
+
+The corresponding log-likelihood is
+
+$$
+\ell(\boldsymbol{\theta};y)
+=
+\log L(\boldsymbol{\theta};y).
+$$
+
+A maximum likelihood estimator satisfies
+
+$$
+\widehat{\boldsymbol{\theta}}
+\in
+\operatorname*{arg\,max}_{\boldsymbol{\theta}
+\in\Theta}
+\ell(\boldsymbol{\theta};y),
+$$
+
+when a maximum exists.
+
+A likelihood plot may help examine the location and shape of a statistical objective.
+
+However, a plot evaluated over finitely many coordinates does not certify global optimality over the complete parameter space.
+
+### Profile likelihood
+
+Suppose the parameter vector is partitioned as
+
+$$
+\boldsymbol{\theta}
+=
+(\psi,\boldsymbol{\lambda}),
+$$
+
+where $\psi$ is a scalar parameter of interest and $\boldsymbol{\lambda}$ contains nuisance parameters.
+
+The profile log-likelihood is
+
+$$
+\ell_p(\psi)
+=
+\sup_{\boldsymbol{\lambda}:
+(\psi,\boldsymbol{\lambda})\in\Theta}
+\ell(\psi,\boldsymbol{\lambda};y).
+$$
+
+At each fixed value of $\psi$, the nuisance parameters are optimized over their corresponding feasible domain.
+
+A profile likelihood should be distinguished from a likelihood slice, which holds the nuisance parameters fixed.
+
+These two constructions need not produce the same numerical function.
+
+### A normal regression profile
+
+We revisit the vehicle fuel economy model
+
+$$
+Y_i
+=
+\beta_0+\beta_1x_i+\varepsilon_i,
+$$
+
+with independent errors
+
+$$
+\varepsilon_i\sim N(0,\sigma^2).
+$$
+
+The parameter of interest is the regression slope $\beta_1$.
+
+For a fixed candidate slope $b$, the conditional maximum likelihood estimate of the intercept is
+
+$$
+\widehat{\beta}_0(b)
+=
+\overline{y}-b\overline{x}.
+$$
+
+Define the residual sum of squares
+
+$$
+\operatorname{RSS}(b)
+=
+\sum_{i=1}^{n}
+\left[
+y_i-\widehat{\beta}_0(b)-bx_i
+\right]^2.
+$$
+
+The corresponding maximum likelihood estimate of the residual variance is
+
+$$
+\widehat{\sigma}^2(b)
+=
+\frac{\operatorname{RSS}(b)}{n},
+$$
+
+provided the residual sum of squares is strictly positive.
+
+Substitution into the normal log-likelihood gives the profile function
+
+$$
+\ell_p(b)
+=
+-\frac{n}{2}
+\left[
+\log(2\pi)+1+
+\log\left(
+\frac{\operatorname{RSS}(b)}{n}
+\right)
+\right].
+$$
+
+We calculate this profile directly.
+
+```{r}
+profile_x <- mtcars$wt
+profile_y <- mtcars$mpg
+profile_n <- length(profile_y)
+
+profile_slope_hat <- unname(
+  coef(vehicle_model)["wt"]
+)
+
+profile_loglik <- function(b) {
+  intercept <- mean(profile_y) -
+    b * mean(profile_x)
+
+  rss <- sum(
+    (profile_y - intercept - b * profile_x)^2
+  )
+
+  -profile_n / 2 * (
+    log(2 * pi) +
+      1 +
+      log(rss / profile_n)
+  )
+}
+
+profile_max <- profile_loglik(
+  profile_slope_hat
+)
+
+stopifnot(
+  isTRUE(all.equal(
+    profile_max,
+    as.numeric(logLik(vehicle_model))
+  ))
+)
+```
+
+This numerical assertion compares the analytically profiled maximum with the log-likelihood reported by the fitted linear model.
+
+### Relative profile log-likelihood
+
+Likelihood plots are often easier to interpret after subtracting the maximized log-likelihood.
+
+Define
+
+$$
+\ell_{\mathrm{rel}}(b)
+=
+\ell_p(b)-\ell_p(\widehat{\beta}_1).
+$$
+
+For the present model,
+
+$$
+\ell_{\mathrm{rel}}(\widehat{\beta}_1)=0.
+$$
+
+We calculate the relative log-likelihood over a finite grid of slope values.
+
+```{r}
+slope_grid <- sort(unique(c(
+  seq(-9, -2, length.out = 150),
+  profile_slope_hat
+)))
+
+profile_table <- data.frame(
+  id = as.character(seq_along(slope_grid)),
+  slope = slope_grid,
+  relative_loglik = vapply(
+    slope_grid,
+    profile_loglik,
+    numeric(1)
+  ) - profile_max
+)
+
+stopifnot(
+  max(profile_table$relative_loglik) <= 1e-10
+)
+```
+
+The table contains evaluated likelihood coordinates.
+
+The finite grid is a graphical specification, not a restriction on the statistical model or parameter space.
+
+### Constructing a likelihood-profile figure
+
+The generic `scientific_figure()` interface can represent the supplied profile coordinates.
+
+```{r}
+vehicle_profile_figure <- scientific_figure(
+  data = profile_table,
+  x = "slope",
+  y = "relative_loglik",
+  key = "id",
+  geometry = "line_point",
+  x_label = "Regression slope",
+  y_label = "Relative profile log-likelihood",
+  x_unit = "mpg per 1,000 lb",
+  y_unit = "log-likelihood",
+  title = "Profile likelihood for the weight coefficient",
+  caption = "Analytically profiled normal regression likelihood.",
+  context = "mtcars vehicle fuel economy regression"
+)
+```
+
+```{r}
+#| label: fig-regression-likelihood-profile
+#| fig-cap: "Relative profile log-likelihood for the vehicle-weight regression coefficient."
+#| fig-alt: "A curved profile log-likelihood with its maximum at approximately minus 5.34 miles per gallon per additional 1,000 pounds."
+#| fig-width: 7
+#| fig-height: 4.8
+
+chapter_plot(vehicle_profile_figure) +
+  theme_scientivis("compact")
+```
+
+The figure represents the evaluated profile coordinates.
+
+The likelihood calculation and nuisance parameter optimization were performed outside the visualization interface.
+
+### Likelihood-ratio representations
+
+Compare the zero at the maximum in @fig-regression-likelihood-profile with the corresponding likelihood-ratio curve in @fig-regression-likelihood-ratio-profile.
+
+A likelihood-ratio statistic can be constructed from the relative profile log-likelihood.
+
+For a candidate parameter value $b$,
+
+$$
+W(b)
+=
+2\left[
+\ell_p(\widehat{\beta}_1)-\ell_p(b)
+\right].
+$$
+
+Under appropriate regularity conditions, the likelihood-ratio statistic has an asymptotic chi-square reference distribution under the tested parameter value.
+
+For a scalar parameter, the conventional reference is $\chi_1^2$.
+
+The corresponding asymptotic 95% likelihood-ratio confidence set is
+
+$$
+\left\{
+b:
+W(b)\leq\chi^2_{1,0.95}
+\right\}.
+$$
+
+This is an asymptotically calibrated construction.
+
+It should not automatically be interpreted as an exact finite-sample confidence set.
+
+```{r}
+profile_table$lr <-
+  -2 * profile_table$relative_loglik
+
+lr_reference <- qchisq(
+  0.95,
+  df = 1
+)
+
+vehicle_lr_figure <- scientific_figure(
+  data = profile_table,
+  x = "slope",
+  y = "lr",
+  key = "id",
+  geometry = "line_point",
+  x_label = "Regression slope",
+  y_label = "Likelihood-ratio statistic",
+  x_unit = "mpg per 1,000 lb",
+  y_unit = "Dimensionless",
+  h_reference = c(
+    "Asymptotic 95% cutoff" = lr_reference
+  ),
+  title = "Likelihood-ratio profile",
+  caption = "Chi-square reference with one degree of freedom.",
+  context = "Normal linear regression"
+)
+```
+
+```{r}
+#| label: fig-regression-likelihood-ratio-profile
+#| fig-cap: "Likelihood-ratio profile with the asymptotic 95% chi-square reference threshold."
+#| fig-alt: "A likelihood-ratio curve with its minimum at the fitted regression slope. A horizontal dashed reference line intersects the curve on either side of the minimum."
+#| fig-width: 7
+#| fig-height: 4.8
+
+chapter_plot(vehicle_lr_figure) +
+  theme_scientivis("compact")
+```
+
+The reference line distinguishes candidate values satisfying the supplied numerical threshold.
+
+The graphical representation does not automatically calculate or certify the confidence-set endpoints.
+
+In particular, standard chi-square calibration may be inappropriate for nonregular statistical problems involving parameter boundaries or unidentified nuisance parameters.
+
+### Comparing fitted statistical models
+
+Likelihood-based information criteria combine reported maximized likelihoods with measures of model complexity.
+
+Two widely used criteria are the Akaike information criterion (AIC) and Bayesian information criterion (BIC).
+
+For a fitted model with reported maximized log-likelihood $\widehat{\ell}$ and $k$ estimated parameters,
+
+$$
+\operatorname{AIC}
+=
+-2\widehat{\ell}+2k,
+$$
+
+and
+
+$$
+\operatorname{BIC}
+=
+-2\widehat{\ell}+k\log(n),
+$$
+
+where $n$ denotes the relevant sample size under the stated BIC formulation.
+
+Smaller criterion values are preferred within an appropriately comparable collection of models.
+
+The interpretation of these criteria depends on the scientific objective, likelihood conventions, and underlying statistical assumptions.
+
+### An illustrative model comparison
+
+We compare three normal regression models for vehicle fuel economy.
+
+```{r}
+vehicle_candidate_models <- list(
+  "Intercept only" = lm(
+    mpg ~ 1,
+    data = mtcars
+  ),
+  "Weight" = lm(
+    mpg ~ wt,
+    data = mtcars
+  ),
+  "Weight and horsepower" = lm(
+    mpg ~ wt + hp,
+    data = mtcars
+  )
+)
+
+model_comparison_table <- do.call(
+  rbind,
+  lapply(
+    names(vehicle_candidate_models),
+    function(model_name) {
+      fit <- vehicle_candidate_models[[model_name]]
+      ll <- logLik(fit)
+
+      data.frame(
+        model = model_name,
+        loglik = as.numeric(ll),
+        parameters = as.numeric(
+          attr(ll, "df")
+        ),
+        sample_size = nobs(fit)
+      )
+    }
+  )
+)
+
+knitr::kable(
+  model_comparison_table,
+  digits = 4
+)
+```
+
+The parameter counts are extracted from the fitted-model likelihood objects.
+
+For these normal regression models, the counts include the estimated residual variance parameter.
+
+All three models use the same response and observation records.
+
+### Structured model-comparison results
+
+ScientiVis provides the `model_comparison_result()` constructor for organizing reported model-fit information.
+
+```{r}
+vehicle_model_comparison <-
+  model_comparison_result(
+    data = model_comparison_table,
+    key = "model",
+    log_likelihood = "loglik",
+    parameters = "parameters",
+    sample_size = "sample_size",
+    target = "Vehicle fuel economy model comparison",
+    data_id = "All 32 mtcars observations",
+    likelihood_convention =
+      "Full normal maximum likelihood",
+    sample_size_definition =
+      "Number of independent observation records",
+    likelihood_status = "reported_maximum",
+    comparability = "declared_comparable",
+    context = "Normal regression model comparison",
+    method = "Ordinary least squares and Gaussian ML",
+    provenance = "stats::lm and stats::logLik"
+  )
+```
+
+The scientific declarations identify the data, likelihood convention, sample size definition, and reported likelihood status.
+
+The declaration `reported_maximum` indicates that the supplied likelihood values are reported maximized values.
+
+It does not constitute an independent certificate of maximum likelihood optimization.
+
+Similarly, `declared_comparable` records the analyst's comparability declaration.
+
+The constructor does not independently verify every condition required for scientifically meaningful model comparison.
+
+### Information criterion diagnostics
+
+The corresponding numerical information criteria are calculated using `model_comparison_diagnostics()`.
+
+```{r}
+vehicle_model_metrics <-
+  model_comparison_diagnostics(
+    vehicle_model_comparison
+  )
+
+knitr::kable(
+  vehicle_model_metrics,
+  digits = 4
+)
+```
+
+We verify agreement with the ordinary R information criterion functions.
+
+```{r}
+direct_aic <- vapply(
+  vehicle_candidate_models,
+  AIC,
+  numeric(1)
+)
+
+direct_bic <- vapply(
+  vehicle_candidate_models,
+  BIC,
+  numeric(1)
+)
+
+stopifnot(
+  isTRUE(all.equal(
+    vehicle_model_metrics$aic,
+    unname(direct_aic[
+      vehicle_model_metrics$model
+    ])
+  )),
+  isTRUE(all.equal(
+    vehicle_model_metrics$bic,
+    unname(direct_bic[
+      vehicle_model_metrics$model
+    ])
+  ))
+)
+```
+
+These assertions verify the information criterion calculations for the supplied normal regression models.
+
+### Differences relative to a reference model
+
+Information criterion differences can be useful for communicating model comparisons.
+
+For a specified reference model $r$,
+
+$$
+\Delta\operatorname{AIC}_j
+=
+\operatorname{AIC}_j-
+\operatorname{AIC}_r,
+$$
+
+and
+
+$$
+\Delta\operatorname{BIC}_j
+=
+\operatorname{BIC}_j-
+\operatorname{BIC}_r.
+$$
+
+Negative differences indicate smaller criterion values than the selected reference.
+
+Positive differences indicate larger criterion values.
+
+We select the weight-only regression as the reference model.
+
+```{r}
+vehicle_reference_metrics <-
+  model_comparison_diagnostics(
+    vehicle_model_comparison,
+    reference = c(model = "Weight")
+  )
+
+knitr::kable(
+  vehicle_reference_metrics[
+    ,
+    c(
+      "model",
+      "aic",
+      "bic",
+      "delta_aic",
+      "delta_bic",
+      "reference"
+    )
+  ],
+  digits = 4
+)
+```
+
+The reference must be identified using a named character vector containing the statistical key fields.
+
+The current implementation requires declared comparable reported maxima, known comparability declarations, and a common known sample size before calculating reference differences.
+
+### Visualizing information criterion differences
+
+The model-comparison domain does not currently have a registered geometry in `scientific_plot()`.
+
+Nevertheless, its numerical diagnostics can be explicitly supplied to the categorical comparison framework.
+
+```{r}
+criterion_comparison_data <- rbind(
+  data.frame(
+    model = vehicle_reference_metrics$model,
+    criterion = "AIC",
+    difference = vehicle_reference_metrics$delta_aic
+  ),
+  data.frame(
+    model = vehicle_reference_metrics$model,
+    criterion = "BIC",
+    difference = vehicle_reference_metrics$delta_bic
+  )
+)
+
+criterion_comparison_result <- comparison_result(
+  data = criterion_comparison_data,
+  category = "model",
+  value = "difference",
+  group = "criterion",
+  key = c("model", "criterion"),
+  kind = "bar",
+  orientation = "horizontal",
+  category_order = names(vehicle_candidate_models),
+  group_order = c("AIC", "BIC"),
+  category_label = "Candidate model",
+  group_label = "Information criterion",
+  title = "Information criterion differences",
+  unit = "Dimensionless",
+  context = "Reference: weight-only regression"
+)
+```
+
+```{r}
+#| label: fig-information-criterion-comparison
+#| fig-cap: "AIC and BIC differences relative to the weight-only normal regression model."
+#| fig-alt: "Grouped horizontal bars show information criterion differences for three candidate models. The weight-only reference has zero differences for both criteria."
+#| fig-width: 7.5
+#| fig-height: 5.2
+
+chapter_plot(
+  scientific_plot(criterion_comparison_result)
+) +
+  theme_scientivis("compact")
+```
+
+The graphical result is a separate comparison specification derived from the model-comparison diagnostics.
+
+The original model-comparison result and fitted models should be retained.
+
+### Reported maxima and evaluated likelihoods
+
+An evaluated likelihood value is not necessarily a maximized likelihood value.
+
+The current model-comparison implementation distinguishes these through the `likelihood_status` declaration.
+
+For illustration, consider a result containing likelihood evaluations that are not declared maximized values.
+
+```{r}
+evaluated_model_result <-
+  model_comparison_result(
+    data = model_comparison_table,
+    key = "model",
+    log_likelihood = "loglik",
+    parameters = "parameters",
+    sample_size = "sample_size",
+    target = "Illustrative likelihood-status example",
+    data_id = "mtcars",
+    likelihood_convention =
+      "Full normal likelihood",
+    sample_size_definition =
+      "Number of observation records",
+    likelihood_status = "evaluated",
+    comparability = "unknown"
+  )
+
+model_comparison_diagnostics(
+  evaluated_model_result
+)[, c("model", "aic", "bic")]
+```
+
+This example deliberately changes the scientific declarations to illustrate the behavior of the interface.
+
+The information criterion values are unavailable under the `evaluated` likelihood status.
+
+This prevents the automatic treatment of arbitrary supplied likelihood evaluations as reported maxima.
+
+### Scientific limitations
+
+Model comparisons require a common response, observations, and likelihood convention. Differences in information criteria do not establish causal effects.
+
+## Computational diagnostics
+
+Statistical procedures frequently depend on numerical optimization, integration, approximation, or iterative computation.
+
+Evaluating such procedures requires attention to computational performance as well as statistical accuracy.
+
+ScientiVis provides structured computational results for organizing reported numerical and operational evidence.
+
+### Dimensions of computational performance
+
+Computational investigations may examine several distinct quantities:
+
+- Execution time.
+- Number of iterations.
+- Reported convergence status.
+- Numerical approximation error.
+- Satisfaction of numerical tolerances.
+- Satisfaction of computational budgets.
+- Reported failure categories.
+
+These quantities describe complementary properties of computational procedures.
+
+An algorithm may terminate quickly without achieving the desired numerical accuracy.
+
+Similarly, an algorithm may report convergence without establishing that its solution is globally optimal.
+
+Computational performance should therefore be evaluated using multiple relevant criteria.
+
+### Numerical integration as an illustrative example
+
+Consider the numerical evaluation of
+
+$$
+I=
+\int_0^1 \exp(x)\,dx.
+$$
+
+For this example, the exact integral is
+
+$$
+I=e-1.
+$$
+
+The known analytical reference allows us to evaluate numerical approximation error directly.
+
+We approximate the integral using the composite trapezoidal rule.
+
+For $N$ equally spaced subintervals, let
+
+$$
+h=\frac{1}{N}
+$$
+
+and
+
+$$
+x_j=jh,
+\qquad j=0,\ldots,N.
+$$
+
+The approximation is
+
+$$
+T_N
+=
+h\left[
+\frac{f(x_0)}{2}
++
+\sum_{j=1}^{N-1}f(x_j)
++
+\frac{f(x_N)}{2}
+\right].
+$$
+
+We implement this numerical approximation explicitly.
+
+```{r}
+trapezoidal_integral <- function(n) {
+  x <- seq(0, 1, length.out = n + 1)
+  y <- exp(x)
+
+  sum(
+    (y[-length(y)] + y[-1]) / 2
+  ) / n
+}
+
+exact_integral <- exp(1) - 1
+
+trapezoidal_integral(20)
+
+exact_integral
+```
+
+The approximation is calculated outside ScientiVis.
+
+### Measuring numerical error
+
+Let $\widetilde{I}_N$ denote the numerical approximation.
+
+Its absolute error is
+
+$$
+E_N=
+|\widetilde{I}_N-I|.
+$$
+
+For sufficiently smooth integrands, the composite trapezoidal rule has an error bound of the form
+
+$$
+|T_N-I|
+\leq
+\frac{1}{12N^2}
+\max_{x\in[0,1]}|f''(x)|.
+$$
+
+For $f(x)=\exp(x)$, this gives
+
+$$
+|T_N-I|
+\leq
+\frac{e}{12N^2}.
+$$
+
+We calculate the numerical errors for several grid resolutions.
+
+```{r}
+integration_sizes <- c(
+  10, 20, 40, 80, 160, 320, 640
+)
+
+integration_values <- vapply(
+  integration_sizes,
+  trapezoidal_integral,
+  numeric(1)
+)
+
+integration_errors <- abs(
+  integration_values - exact_integral
+)
+
+integration_table <- data.frame(
+  subintervals = integration_sizes,
+  approximation = integration_values,
+  absolute_error = integration_errors,
+  theoretical_bound =
+    exp(1) / (12 * integration_sizes^2)
+)
+
+knitr::kable(
+  integration_table,
+  digits = 9
+)
+
+stopifnot(
+  all(
+    integration_table$absolute_error <=
+      integration_table$theoretical_bound +
+      1e-14
+  )
+)
+```
+
+The numerical errors are compared with an analytically justified bound.
+
+The small additive tolerance in the assertion accommodates floating-point arithmetic. It is not a modification of the mathematical bound.
+
+### Visualizing numerical convergence rates
+
+For a numerical approximation satisfying
+
+$$
+E_N\approx CN^{-p},
+$$
+
+taking logarithms gives
+
+$$
+\log E_N
+\approx
+\log C-p\log N.
+$$
+
+A log-log representation can therefore help examine the observed error decay.
+
+For the trapezoidal approximation considered here, the expected asymptotic order is two.
+
+We construct the figure from explicitly calculated logarithmic coordinates.
+
+```{r}
+integration_rate_data <- data.frame(
+  id = as.character(integration_sizes),
+  log_n = log10(integration_sizes),
+  log_error = log10(integration_errors)
+)
+
+reference_intercept <-
+  log10(integration_errors[1]) +
+  2 * log10(integration_sizes[1])
+
+integration_rate_figure <- scientific_figure(
+  data = integration_rate_data,
+  x = "log_n",
+  y = "log_error",
+  key = "id",
+  geometry = "line_point",
+  x_label = "log10(Number of subintervals)",
+  y_label = "log10(Absolute error)",
+  x_unit = "Dimensionless",
+  y_unit = "Dimensionless",
+  linear_reference = list(
+    label = "Reference slope -2",
+    intercept = reference_intercept,
+    slope = -2
+  ),
+  title = "Numerical integration error decay",
+  context = "Composite trapezoidal approximation",
+  caption = "Reference line anchored at the first numerical error."
+)
+```
+
+```{r}
+#| label: fig-numerical-error-decay
+#| fig-cap: "Numerical integration errors on logarithmic coordinates, with a reference line of slope minus two."
+#| fig-alt: "A decreasing sequence of numerical errors that closely follows a reference line with slope minus two."
+#| fig-width: 7
+#| fig-height: 4.8
+
+chapter_plot(integration_rate_figure) +
+  theme_scientivis("compact")
+```
+
+The reference line describes the expected second-order error decay.
+
+It is not a regression line fitted by ScientiVis.
+
+Agreement over the evaluated resolutions supports the expected numerical behavior for this example.
+
+It does not establish uniform approximation accuracy for arbitrary integrands.
+
+### Computational tolerances
+
+Suppose a numerical procedure is required to satisfy the absolute error tolerance
+
+$$
+E_N\leq\varepsilon.
+$$
+
+The tolerance $\varepsilon$ specifies the desired numerical accuracy.
+
+We use
+
+$$
+\varepsilon=10^{-5}
+$$
+
+for illustration.
+
+```{r}
+integration_tolerance <- 1e-5
+
+integration_table$meets_tolerance <-
+  integration_table$absolute_error <=
+  integration_tolerance
+
+integration_table[
+  ,
+  c(
+    "subintervals",
+    "absolute_error",
+    "meets_tolerance"
+  )
+]
+```
+
+Satisfaction of a tolerance depends on the particular error quantity and reference being used.
+
+A small difference between successive approximations is not necessarily the same as a small error relative to the exact mathematical quantity.
+
+The latter can be evaluated directly here because an analytical reference is available.
+
+### Measuring computational runtime
+
+Runtime measurements depend on the hardware, software environment, workload, and timing procedure.
+
+For a short numerical operation, measuring a single execution may provide insufficient timing resolution.
+
+We therefore measure a batch of repeated calculations for each grid resolution.
+
+```{r}
+timing_repetitions <- 200
+
+integration_runtime <- vapply(
+  integration_sizes,
+  function(n) {
+    elapsed <- system.time({
+      for (i in seq_len(timing_repetitions)) {
+        trapezoidal_integral(n)
+      }
+    })[["elapsed"]]
+
+    unname(elapsed)
+  },
+  numeric(1)
+)
+```
+
+The recorded runtime is the elapsed time for the complete batch of 200 evaluations.
+
+It is not the time required for one individual approximation.
+
+These measurements may vary across computers and successive executions.
+
+Very small elapsed times may also reflect limited timing resolution.
+
+### Constructing computational results
+
+The `computation_result()` constructor organizes reported numerical and computational quantities.
+
+We prepare the following computational records.
+
+```{r}
+integration_computation_data <- data.frame(
+  resolution = as.character(integration_sizes),
+  runtime = integration_runtime,
+  iterations = NA_real_,
+  numerical_error = integration_errors,
+  tolerance = integration_tolerance,
+  time_budget = 1,
+  convergence = NA_character_,
+  failure_category = "none"
+)
+```
+
+The composite trapezoidal rule is evaluated directly at a specified resolution.
+
+We therefore leave the iteration count and reported iterative convergence status unknown, rather than assign artificial convergence declarations.
+
+The one-second runtime budget is an illustrative teaching threshold for the complete batch of evaluations.
+
+```{r}
+integration_computation_result <-
+  computation_result(
+    data = integration_computation_data,
+    key = "resolution",
+    runtime = "runtime",
+    iterations = "iterations",
+    numerical_error = "numerical_error",
+    tolerance = "tolerance",
+    time_budget = "time_budget",
+    convergence = "convergence",
+    failure_category = "failure_category",
+    target = "Numerical integration performance",
+    time_unit = "seconds",
+    convergence_criterion =
+      "Not applicable to fixed-grid evaluation",
+    error_measure = "Absolute integration error",
+    error_reference = "Analytical integral exp(1) - 1",
+    environment = paste(
+      R.version.string,
+      R.version$platform
+    ),
+    workload = "200 trapezoidal evaluations per resolution",
+    context = "Integration over [0, 1]",
+    method = "Composite trapezoidal rule"
+  )
+```
+
+The structured result retains the reported computational records and their associated scientific declarations.
+
+### Evaluating computational thresholds
+
+The `computation_diagnostics()` interface evaluates numerical error and runtime against their supplied thresholds.
+
+```{r}
+integration_diagnostics <-
+  computation_diagnostics(
+    integration_computation_result
+  )
+
+knitr::kable(
+  integration_diagnostics[
+    ,
+    c(
+      "resolution",
+      "numerical_error",
+      "tolerance",
+      "error_screen",
+      "runtime",
+      "time_budget",
+      "budget_screen"
+    )
+  ],
+  digits = 8
+)
+```
+
+The numerical error screen compares
+
+$$
+E_N\leq\varepsilon.
+$$
+
+The computational budget screen compares the recorded runtime $t_N$ with the supplied budget $t_{\max}$:
+
+$$
+t_N\leq t_{\max}.
+$$
+
+The registered diagnostic labels are:
+
+| Label | Interpretation |
+|-------|----------------|
+| `MEETS` | The available value does not exceed the declared threshold. |
+| `EXCEEDS` | The available value exceeds the declared threshold. |
+| `UNVERIFIED` | Required information for the comparison is unavailable. |
+
+The numerical error screen also requires known declarations of the error measure and its reference.
+
+These screens evaluate supplied quantities.
+
+They do not independently verify that the quantities were calculated correctly.
+
+### Verifying the diagnostic calculations
+
+We compare the calculated error screens with the direct threshold rule.
+
+```{r}
+stopifnot(
+  identical(
+    integration_diagnostics$error_screen,
+    ifelse(
+      integration_diagnostics$numerical_error <=
+        integration_diagnostics$tolerance,
+      "MEETS",
+      "EXCEEDS"
+    )
+  )
+)
+
+stopifnot(
+  identical(
+    integration_diagnostics$budget_screen,
+    ifelse(
+      integration_diagnostics$runtime <=
+        integration_diagnostics$time_budget,
+      "MEETS",
+      "EXCEEDS"
+    )
+  )
+)
+```
+
+The assertions verify the deterministic screening calculations for the supplied computational records.
+
+They do not constitute a certification of execution speed across computing environments.
+
+### Error relative to a numerical tolerance
+
+A useful diagnostic quantity is the ratio
+
+$$
+r_N=\frac{E_N}{\varepsilon},
+$$
+
+for a strictly positive tolerance.
+
+The condition $r_N\leq1$ corresponds to satisfaction of the tolerance.
+
+We construct a graphical representation from the computational diagnostics.
+
+```{r}
+integration_screen_data <- data.frame(
+  resolution = integration_diagnostics$resolution,
+  subintervals = as.numeric(
+    integration_diagnostics$resolution
+  ),
+  error_ratio =
+    integration_diagnostics$numerical_error /
+    integration_diagnostics$tolerance
+)
+
+integration_screen_data$log_resolution <-
+  log10(integration_screen_data$subintervals)
+
+integration_screen_data$log_error_ratio <-
+  log10(integration_screen_data$error_ratio)
+
+integration_screen_figure <- scientific_figure(
+  data = integration_screen_data,
+  x = "log_resolution",
+  y = "log_error_ratio",
+  key = "resolution",
+  geometry = "line_point",
+  x_label = "log10(Number of subintervals)",
+  y_label = "log10(Error / tolerance)",
+  x_unit = "Dimensionless",
+  y_unit = "Dimensionless",
+  h_reference = c("Tolerance boundary" = 0),
+  title = "Numerical tolerance screening",
+  context = "Composite trapezoidal approximation",
+  caption = "Values at or below zero meet the supplied error tolerance."
+)
+```
+
+```{r}
+#| label: fig-computational-tolerance-screen
+#| fig-cap: "Numerical errors relative to the declared absolute error tolerance."
+#| fig-alt: "A decreasing error-ratio curve crosses a horizontal reference at zero on the logarithmic scale. Values below the reference satisfy the declared tolerance."
+#| fig-width: 7
+#| fig-height: 4.8
+
+chapter_plot(integration_screen_figure) +
+  theme_scientivis("compact")
+```
+
+The computation domain does not currently have a registered geometry in `scientific_plot()`.
+
+The preceding figure is constructed from a separate generic scientific figure specification.
+
+The original computational result remains available for examining its numerical records and declarations.
+
+### Reported convergence and numerical accuracy
+
+Iterative algorithms frequently use stopping criteria involving changes in parameter values, objective functions, gradients, or residuals.
+
+A reported convergence status indicates the reported outcome of the numerical procedure under its stopping criteria.
+
+It does not necessarily establish the numerical accuracy of the final solution.
+
+Consider the following hypothetical optimization results.
+
+```{r}
+optimization_evidence <- data.frame(
+  algorithm = c(
+    "Algorithm A",
+    "Algorithm B",
+    "Algorithm C",
+    "Algorithm D"
+  ),
+  runtime = c(0.4, 1.8, 0.2, 0.7),
+  iterations = c(25, 80, 10, 40),
+  error = c(2e-7, 4e-8, 3e-3, NA_real_),
+  tolerance = rep(1e-6, 4),
+  time_budget = rep(1, 4),
+  convergence = c(
+    "converged",
+    "converged",
+    "converged",
+    "failed"
+  ),
+  failure = c(
+    "none",
+    "none",
+    "none",
+    "Nonfinite objective evaluation"
+  )
+)
+
+optimization_computation <- computation_result(
+  data = optimization_evidence,
+  key = "algorithm",
+  runtime = "runtime",
+  iterations = "iterations",
+  numerical_error = "error",
+  tolerance = "tolerance",
+  time_budget = "time_budget",
+  convergence = "convergence",
+  failure_category = "failure",
+  target = "Illustrative optimization comparison",
+  time_unit = "seconds",
+  convergence_criterion = "Reported stopping criterion",
+  error_measure = "Absolute objective error",
+  error_reference = "Known reference objective value",
+  environment = "Hypothetical common environment",
+  workload = "Hypothetical common optimization problem",
+  context = "Illustrative computational records"
+)
+
+optimization_diagnostics <-
+  computation_diagnostics(
+    optimization_computation
+  )
+
+knitr::kable(
+  optimization_diagnostics[
+    ,
+    c(
+      "algorithm",
+      "convergence",
+      "error_screen",
+      "budget_screen",
+      "failure_category"
+    )
+  ]
+)
+```
+
+The values are hypothetical and are not benchmark results for actual optimization software.
+
+Algorithm A satisfies both numerical and runtime thresholds.
+
+Algorithm B satisfies the numerical threshold but exceeds the runtime budget.
+
+Algorithm C reports convergence while exceeding the declared numerical tolerance.
+
+Algorithm D reports failure, and its numerical accuracy remains unavailable.
+
+The example demonstrates why a convergence indicator should not be used as the sole measure of computational success.
+
+### Scientific interpretation of computational evidence
+
+Report measured accuracy separately from runtime and the method's own convergence declaration. Screening uses the supplied reference and thresholds.
+
+### Constraints and limitations
+
+The computational framework requires unique statistical record identities and explicit numerical and textual role bindings.
+
+Known runtime, numerical error, tolerance, and time-budget values must be nonnegative.
+
+Known iteration counts must be nonnegative integers.
+
+Supported reported convergence statuses are `converged`, `not_converged`, and `failed`.
+
+Unavailable values can be retained explicitly.
+
+Computational comparisons should also identify their timing units, workloads, software environments, error measures, and reference quantities.
+
+These declarations are necessary for interpreting the reported evidence, although the declarations themselves are not independently verified by the constructor.
+
+The next section summarizes the scientific result frameworks introduced throughout this chapter and provides practical exercises.
+
+
+## Summary and practical exercises
+
+This chapter introduced scientific graphics constructed from explicitly specified statistical results.
+
+The central principle is that scientific quantities, their interpretations, and their graphical representations should be distinguished throughout the analytical workflow.
+
+### Summary of scientific result frameworks
+
+Identify records and numerical roles in a structured result, then choose a supported figure or compute a numerical diagnostic. Plot a diagnostic table explicitly when the domain has no direct template.
+
+### Key principles
+
+Retain the estimand, reference, limits and diagnostic denominators with the figure. Report unavailable information explicitly.
+
+### Exercise 1: Statistical record identities
+
+Construct a table containing hypothetical parameter estimates for two statistical methods, three sample sizes, and two generating parameter values.
+
+1. Identify an appropriate composite
+   statistical key.
+2. Construct an estimation result.
+3. Reorder the original table and reconstruct
+   the result.
+4. Introduce a duplicate key and examine
+   the constructor's response.
+
+Explain why a row number alone may be an inadequate scientific identity.
+
+### Exercise 2: Regression estimates and uncertainty
+
+Fit the following linear regression model.
+
+```{r}
+#| eval: false
+
+fit <- lm(
+  mpg ~ wt + hp,
+  data = mtcars
+)
+```
+
+1. Construct a structured estimation result
+   for the weight coefficient.
+2. Calculate its confidence interval directly
+   using `confint()`.
+3. Verify agreement with `estimation_from_lm()`.
+4. Construct forest and point-interval
+   representations.
+
+Explain why the regression coefficients for weight and horsepower should not automatically be represented as quantities sharing a common measurement unit.
+
+### Exercise 3: Confidence and prediction intervals
+
+Using the regression model
+
+```{r}
+#| eval: false
+
+fit <- lm(mpg ~ wt, data = mtcars)
+```
+
+calculate fitted conditional means, pointwise confidence intervals, and prediction intervals over a common numerical grid.
+
+Construct two structured interval-band representations.
+
+Verify that their central fitted values coincide.
+
+Explain why their interval widths differ and why neither plotted band automatically establishes simultaneous coverage.
+
+### Exercise 4: Histogram normalization
+
+Consider the observations
+
+```{r}
+#| eval: false
+
+x <- c(
+  0.2, 0.4, 0.5, 0.8,
+  1.0, 1.2, 1.5, 2.0
+)
+
+breaks <- c(0, 0.5, 1, 2)
+```
+
+1. Determine the bin membership of every
+   observation under the ScientiVis
+   histogram convention.
+2. Calculate the counts and relative
+   frequencies.
+3. Calculate the density heights.
+4. Verify that the density histogram
+   has total area one.
+5. Construct the corresponding structured
+   histogram and compare its numerical
+   summary with your calculations.
+
+Explain the treatment of observations equal to interior breakpoints and the final right endpoint.
+
+### Exercise 5: Empirical distributions
+
+Using the observations from Exercise 4, construct an empirical CDF result.
+
+1. Calculate the left and right CDF
+   values at each distinct observation.
+2. Verify the relationship between
+   jump sizes and observation counts.
+3. Add repeated observations at one
+   of the existing numerical values.
+4. Reconstruct the empirical CDF.
+
+Explain how ties affect the CDF and why smoothing the empirical jumps would change its representation.
+
+### Exercise 6: Paired measurements
+
+Generate 50 paired observations from
+
+$$
+A_i\sim N(20,4^2)
+$$
+
+and
+
+$$
+B_i=A_i+2+\varepsilon_i,
+\qquad
+\varepsilon_i\sim N(0,1).
+$$
+
+Use independent generating errors and a reproducible random seed.
+
+1. Construct a paired comparison.
+2. Construct a deviation representation.
+3. Construct a mean-difference representation
+   with multiplier 1.96.
+4. Verify the mean difference and sample
+   standard deviation directly.
+
+Explain why high correlation does not establish measurement agreement.
+
+Explain why the descriptive limits are not confidence limits for the mean difference.
+
+### Exercise 7: Binary prediction and calibration
+
+Generate binary outcomes with known generating probabilities.
+
+Construct a structured prediction result containing the outcomes and a set of supplied probability predictions.
+
+1. Calculate the Brier score directly.
+2. Compare the classification diagnostics
+   at thresholds 0.3, 0.5, and 0.7.
+3. Verify that the Brier score remains
+   unchanged.
+4. Calculate binned calibration summaries.
+5. Construct a calibration relationship
+   from the nonempty bins.
+
+Retain the complete calibration table and explain any excluded plotting coordinates.
+
+### Exercise 8: Hypothesis testing and multiplicity
+
+Consider the raw p-values
+
+```{r}
+#| eval: false
+
+p <- c(0.008, 0.021, 0.041, 0.130)
+```
+
+1. Calculate Holm-adjusted p-values
+   manually using the ordered
+   adjustment formula.
+2. Verify the results using `p.adjust()`.
+3. Compare raw and adjusted decisions
+   at significance level 0.05.
+4. Construct structured hypothesis
+   results using the supplied p-values.
+
+Because these values are hypothetical, leave unavailable test statistics and calibration information explicitly unknown.
+
+Explain which graphical representations remain possible and which scientific information remains unverified.
+
+### Exercise 9: Simulation accounting
+
+Two hypothetical simulation methods produce the following results.
+
+| Method | Eligible | Observed | Events |
+|--------|---------:|---------:|-------:|
+| A | 2,000 | 1,980 | 990 |
+| B | 2,000 | 1,500 | 900 |
+
+For each method:
+
+1. Calculate the observed-denominator
+   event rate.
+2. Calculate the eligible-denominator
+   observed-event proportion.
+3. Calculate the unavailable-outcome
+   proportion.
+4. Construct structured simulation results
+   for both denominator conventions.
+5. Construct a reliability representation.
+
+Discuss whether the available quantities are sufficient to conclude that either method has superior statistical performance.
+
+### Exercise 10: Model comparison and computation
+
+Fit the following normal regression models.
+
+```{r}
+#| eval: false
+
+model_1 <- lm(mpg ~ wt, data = mtcars)
+
+model_2 <- lm(mpg ~ wt + hp, data = mtcars)
+```
+
+1. Extract their reported maximized
+   log-likelihoods and parameter counts.
+2. Calculate AIC and BIC directly.
+3. Verify the calculated criteria using
+   `model_comparison_diagnostics()`.
+4. Calculate differences relative to
+   the first model.
+
+Separately, suppose two numerical procedures produce absolute errors of $10^{-7}$ and $10^{-3}$.
+
+Both report convergence.
+
+Construct computational results using an error tolerance of $10^{-5}$.
+
+Retain unavailable runtime and iteration information explicitly.
+
+Explain why reported convergence cannot replace numerical accuracy assessment.
+
+### Integrated practical assignment
+
+#### Scientific objective
+
+Conduct a reproducible statistical investigation of vehicle fuel economy using the `mtcars` dataset.
+
+Examine the relationships among fuel economy, vehicle weight, horsepower, and transmission type.
+
+The investigation should distinguish descriptive comparisons, statistical estimation, prediction, and model comparison.
+
+#### Part A: Descriptive analysis
+
+Construct a grouped distribution representation comparing fuel economy across transmission types.
+
+Report group sample sizes, medians, quartiles, and observed whisker endpoints.
+
+Describe the observed differences without automatically assigning a causal interpretation.
+
+#### Part B: Statistical estimation
+
+Fit the models
+
+$$
+Y_i=\beta_0+\beta_1w_i+\varepsilon_i
+$$
+
+and
+
+$$
+Y_i=\beta_0+\beta_1w_i+\beta_2h_i+
+\varepsilon_i,
+$$
+
+where $w_i$ denotes vehicle weight and $h_i$ denotes horsepower.
+
+Extract the estimated weight coefficient and its nominal 95% confidence interval from each model.
+
+Construct a structured estimation result comparing these coefficients.
+
+Explain why the coefficients concern different conditional mean models, despite sharing the same measurement units.
+
+#### Part C: Prediction
+
+Evaluate both regression models using leave-one-out cross-validation.
+
+Construct structured prediction results and calculate:
+
+- Pair availability.
+- Mean prediction error.
+- Mean absolute error.
+- Root mean squared error.
+
+Construct observed-versus-predicted relationship representations.
+
+Use the same evaluation observations for both models and explain any unavailable predictions.
+
+#### Part D: Model comparison
+
+Calculate AIC and BIC for both models.
+
+Construct a structured model-comparison result and calculate information criterion differences.
+
+Discuss whether the information criterion comparison and the cross-validation results support the same conclusions.
+
+Do not assume that the criteria must select the same model.
+
+#### Part E: Scientific communication
+
+Prepare a concise scientific report containing:
+
+- A clearly stated scientific objective.
+- The statistical procedures and assumptions.
+- Structured scientific result objects.
+- At least four relevant graphical
+  representations.
+- Direct numerical verification of
+  selected results.
+- A discussion of scientific limitations.
+- Reproducible R source code.
+
+Use consistent graphical design principles from Chapter 3.
+
+The report should distinguish observed statistical associations from causal conclusions.
+
+#### Assessment criteria
+
+| Criterion | Weight |
+|-----------|-------:|
+| Statistical interpretation and assumptions | 25% |
+| Structured scientific result construction | 20% |
+| Numerical verification | 20% |
+| Appropriate graphical representations | 15% |
+| Visual clarity and consistency | 10% |
+| Reproducibility and documentation | 10% |
+| Total | 100% |
+

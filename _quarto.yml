@@ -1,0 +1,48 @@
+project:
+  type: book
+  output-dir: _book
+
+resources:
+  - reproduction/**
+  - assets/identity/**
+  - COPYRIGHT.md
+  - LICENSE-EXAMPLE-CODE
+
+book:
+  title: "Scientific Visualization with ScientiVis"
+  subtitle: "Principles, Practice, and Reproducible Graphics in R"
+  author: "Julius Olaifa"
+  favicon: assets/identity/favicon.svg
+
+  chapters:
+    - index.qmd
+    - preface.qmd
+    - chapters/01-foundations.qmd
+    - chapters/02-getting-started.qmd
+    - chapters/03-visual-identity.qmd
+    - chapters/04-statistical-graphics.qmd
+    - chapters/05-scientific-integrity.qmd
+    - chapters/06-publication-graphics.qmd
+    - references.qmd
+
+bibliography: references.bib
+
+engine: knitr
+
+format:
+  html:
+    theme: cosmo
+    html-math-method: mathml
+    css: styles.css
+    toc: true
+    number-sections: true
+    code-copy: true
+    code-fold: false
+    fig-width: 7
+    fig-height: 4.5
+    fig-dpi: 300
+
+execute:
+  echo: true
+  warning: true
+  message: false
