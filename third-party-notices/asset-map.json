@@ -1,0 +1,150 @@
+{
+  "site_libs/bootstrap/bootstrap-6e72ec287ee66efa3d50f1b0da24ac16.min.css": {
+    "sha256": "7fb49ae86cc3f5c3bb5e4ab43550853e7ff2575e7311696fb2f2555791f6416d",
+    "notices": [
+      "bootstrap-5.3.1-LICENSE",
+      "bootswatch-5.3.1-LICENSE",
+      "bslib-0.10.0-LICENSE",
+      "quarto-1.11.10-COPYING.md",
+      "quarto-1.11.10-COPYRIGHT"
+    ],
+    "upstream_byte_match": []
+  },
+  "site_libs/bootstrap/bootstrap-icons.css": {
+    "sha256": "01253947f506e030589e4f33fc7ec7ccdfb9505e2e596dedf16445f12e243c0a",
+    "notices": [
+      "bootstrap-icons-1.13.1-LICENSE"
+    ],
+    "upstream_byte_match": []
+  },
+  "site_libs/bootstrap/bootstrap-icons.woff": {
+    "sha256": "f55513b7b591cb84a3b87ff0e34ea24d4831d6fedc22e54b911ca64b5b544a15",
+    "notices": [
+      "bootstrap-icons-1.13.1-LICENSE"
+    ],
+    "upstream_byte_match": [
+      "bootstrap-icons@1.13.1"
+    ]
+  },
+  "site_libs/bootstrap/bootstrap.min.js": {
+    "sha256": "d2ea6c1e0cabca20d18e924b25a1cd0187c38ba7c33f60ab06e1b0402b9bcdb5",
+    "notices": [
+      "bootstrap-5.3.1-LICENSE"
+    ],
+    "upstream_byte_match": [
+      "bootstrap@5.3.1"
+    ]
+  },
+  "site_libs/clipboard/clipboard.min.js": {
+    "sha256": "e17a1d816e13c0826e0ed7febfabc3277f45571234bde0bf9120829a7169edc9",
+    "notices": [
+      "clipboard-2.0.11-LICENSE"
+    ],
+    "upstream_byte_match": [
+      "clipboard@2.0.11"
+    ]
+  },
+  "site_libs/quarto-html/anchor.min.js": {
+    "sha256": "69098e105d990f834cff1b7886d873444228ff63c590e5ff834d568f1115ed8b",
+    "notices": [
+      "anchor-js-5.0.0-LICENSE"
+    ],
+    "upstream_byte_match": [
+      "anchor-js@5.0.0"
+    ]
+  },
+  "site_libs/quarto-html/popper.min.js": {
+    "sha256": "4d50586b184724d39ddfe0f6582861664eddd5e806e5a79e0dbaa832361414d0",
+    "notices": [
+      "core-2.11.7-LICENSE.md"
+    ],
+    "upstream_byte_match": []
+  },
+  "site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css": {
+    "sha256": "33f321ac5bded42b6956b83a247625ff5b9be51e18798007ca9345b4b9474051",
+    "notices": [
+      "quarto-1.11.10-COPYING.md",
+      "quarto-1.11.10-COPYRIGHT"
+    ],
+    "upstream_byte_match": []
+  },
+  "site_libs/quarto-html/quarto.js": {
+    "sha256": "ff69fff180226f37a042e27a4046ca1f6d585b3e454452e27d3549161f7070fd",
+    "notices": [
+      "quarto-1.11.10-COPYING.md",
+      "quarto-1.11.10-COPYRIGHT"
+    ],
+    "upstream_byte_match": []
+  },
+  "site_libs/quarto-html/scrollable-regions/scrollable-regions.js": {
+    "sha256": "b2f956903f5b9c36742454e74d37571f96eceedad7b0b603abc9fac713cf992e",
+    "notices": [
+      "quarto-1.11.10-COPYING.md",
+      "quarto-1.11.10-COPYRIGHT"
+    ],
+    "upstream_byte_match": []
+  },
+  "site_libs/quarto-html/tabsets/tabsets.js": {
+    "sha256": "a9c226bf70e82eaf5476f619cecfb70b4446b87ce4d1634d6404b0b2ba006d15",
+    "notices": [
+      "quarto-1.11.10-COPYING.md",
+      "quarto-1.11.10-COPYRIGHT"
+    ],
+    "upstream_byte_match": []
+  },
+  "site_libs/quarto-html/tippy.css": {
+    "sha256": "5969f497d9158d7682f8219c6f13fa67269cdf5bf50a3931d95327151dee5678",
+    "notices": [
+      "tippy.js-6.3.7-LICENSE"
+    ],
+    "upstream_byte_match": [
+      "tippy.js@6.3.7"
+    ]
+  },
+  "site_libs/quarto-html/tippy.umd.min.js": {
+    "sha256": "41181eeec6d7ba64cb9165f0e95563e34e026bde79e7c13aeec83270429b6fae",
+    "notices": [
+      "tippy.js-6.3.7-LICENSE"
+    ],
+    "upstream_byte_match": []
+  },
+  "site_libs/quarto-nav/headroom.min.js": {
+    "sha256": "5b80cc4165a661a3f2060d6bdb5ccff591f04c4f8e39a06c12d3c2544587cb17",
+    "notices": [
+      "headroom.js-0.12.0-LICENSE"
+    ],
+    "upstream_byte_match": []
+  },
+  "site_libs/quarto-nav/quarto-nav.js": {
+    "sha256": "8a2c52708e2f090f78f891af496ab2afe57b3f6607fa6535c5dd9e34d732b56d",
+    "notices": [
+      "quarto-1.11.10-COPYING.md",
+      "quarto-1.11.10-COPYRIGHT"
+    ],
+    "upstream_byte_match": []
+  },
+  "site_libs/quarto-search/autocomplete.umd.js": {
+    "sha256": "cd9db3b7d812139a4679a2566ea8f01b2a80159490a60b9e9e813e81b5e00a05",
+    "notices": [
+      "autocomplete-js-1.19.1-LICENSE"
+    ],
+    "upstream_byte_match": []
+  },
+  "site_libs/quarto-search/fuse.min.js": {
+    "sha256": "c57339c3fa16b1d69d9a6b46749a8139ef8d4fc9bbfe48144ff897aa7d4222ec",
+    "notices": [
+      "fuse.js-6.6.2-LICENSE"
+    ],
+    "upstream_byte_match": [
+      "fuse.js@6.6.2"
+    ]
+  },
+  "site_libs/quarto-search/quarto-search.js": {
+    "sha256": "1a23221f499b3993dc66ca5c8913e4e6602dfa4652337e9fbf75139ded5ece68",
+    "notices": [
+      "quarto-1.11.10-COPYING.md",
+      "quarto-1.11.10-COPYRIGHT"
+    ],
+    "upstream_byte_match": []
+  }
+}
