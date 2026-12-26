@@ -131,6 +131,7 @@ Scientific visualization should therefore not be regarded
 merely as a means of decorating an analysis after its
 completion. Rather, it is an integral component of
 scientific investigation.
+
 ### Scientific content and visual presentation
 
 The indexed collection $\mathcal D=((x_i,y_i))_{i=1}^n$ retains repeated coordinate pairs as separate observations. A scatterplot displays observations, whereas a fitted curve displays an estimated relationship. These figures can come from the same data while answering different scientific questions.
